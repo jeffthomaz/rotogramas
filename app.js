@@ -40,7 +40,7 @@
     }
     return null;
   }
-  function quadro(n, esc_) {
+  function quadro(n, esc_, foto) {
     var f = esc_ ? D.fazendas.filter(function (x) { return x.cod === esc_; })[0] : null;
     var corpo, resumo;
     if (!f) {
@@ -51,7 +51,7 @@
       corpo = '<p class="vazio-frente">Nenhuma cerca de velocidade cadastrada no trajeto da ' + esc(f.nome) + " (" + esc(f.cod) + ").</p>";
     } else {
       var lims = f.rota.map(function (c) { return D.cercas[c].lim; }), menor = Math.min.apply(null, lims);
-      resumo = esc(f.nome) + " · " + f.rota.length + (f.rota.length === 1 ? " cerca" : " cercas") + " · menor limite " + menor + " km/h";
+      resumo = (foto ? "" : esc(f.nome) + " · ") + f.rota.length + (f.rota.length === 1 ? " cerca" : " cercas") + " · menor limite " + menor + " km/h";
       corpo = '<ol class="rota" aria-label="Cercas no trajeto, saindo da usina">' + f.rota.map(function (c, i) {
         var C = D.cercas[c];
         return '<li class="' + (C.lim === menor ? "minimo" : "") + '" title="' + esc(C.orig) + '"><span class="ord">' + (i + 1) + "</span>" +
@@ -61,14 +61,18 @@
       }).join("") + "</ol>";
     }
     return '<article class="frente" data-frente="' + n + '"><header><span class="num">' + n + "</span><div><h2>FRENTE " + n + '</h2><p class="resumo">' + resumo + "</p></div></header>" +
+      (foto ? '<div class="escolha"><span class="faz-foto">' + esc(rotulo(f)) + "</span></div>" :
       '<div class="escolha"><label for="faz-' + n + '">Fazenda da frente</label><div class="linha">' +
       '<input id="faz-' + n + '" list="lista-fazendas" placeholder="Código ou nome da fazenda" value="' + (f ? esc(rotulo(f)) : "") + '" data-faz="' + n + '" autocomplete="off">' +
       (f ? '<button type="button" data-limpar="' + n + '">Limpar</button>' : "") + "</div>" +
-      '<p class="aviso-escolha" id="av-' + n + '" role="alert"></p></div>' + corpo + "</article>";
+      '<p class="aviso-escolha" id="av-' + n + '" role="alert"></p></div>') + corpo + "</article>";
   }
   function desenhar() {
     var E = escolhas();
+    var podeCopiar = !!(navigator.clipboard && window.ClipboardItem);
     conteudo.innerHTML =
+      '<div class="acoes">' + (podeCopiar ? '<button type="button" data-foto="copiar">📋 Copiar imagem</button>' : "") +
+      '<button type="button" data-foto="baixar">⬇ Baixar imagem</button><span class="acoes-nota" id="foto-nota" aria-live="polite">A imagem leva só as frentes com cercas no trajeto.</span></div>' +
       '<div class="intro"><p>Escolha a fazenda de cada frente. A lista mostra as cercas na ordem do trajeto, saindo da usina, com o limite de velocidade de cada uma. O menor limite do trajeto fica destacado.</p>' +
       '<div class="legenda"><span><span class="tag Carregado">Carregado</span> limite para o caminhão carregado</span><span><span class="tag Vazio">Vazio</span> limite para o caminhão vazio</span><span><span class="tag Alerta">Alerta</span> ponto de alerta</span></div></div>' +
       '<datalist id="lista-fazendas">' + D.fazendas.map(function (f) { return '<option value="' + esc(rotulo(f)) + '">' + (f.rota.length ? f.rota.length + " cercas" : "sem cercas") + "</option>"; }).join("") + "</datalist>" +
@@ -94,7 +98,47 @@
     trocar(n, f.cod);
     var novo = $("faz-" + n); if (novo) novo.focus();
   });
+  // ---------- imagem (copiar / baixar): só as frentes cuja fazenda tem cercas no trajeto ----------
+  function hoje() { var d = new Date(); return ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2) + "/" + d.getFullYear(); }
+  async function gerarImagem() {
+    var E = escolhas(), ativas = D.frentes.filter(function (n) {
+      var f = E[n] && D.fazendas.filter(function (x) { return x.cod === E[n]; })[0]; return f && f.rota.length;
+    });
+    if (!ativas.length) throw new Error("vazio");
+    var col = Math.min(3, ativas.length), w = col * 470 + (col - 1) * 16 + 48;
+    var box = document.createElement("div");
+    box.className = "foto"; box.style.width = w + "px";
+    box.innerHTML = '<div class="foto-cab"><img src="logo-branco.png" alt=""><div><h2>ROTOGRAMAS MONITORAMENTO COMPORTAMENTAL</h2><p>Cercas de velocidade no trajeto das frentes de colheita · ' + hoje() + "</p></div></div>" +
+      '<div class="frentes" style="grid-template-columns:repeat(' + col + ',1fr)">' + ativas.map(function (n) { return quadro(n, E[n], true); }).join("") + "</div>" +
+      '<div class="legenda foto-leg"><span><span class="tag Carregado">Carregado</span> caminhão carregado</span><span><span class="tag Vazio">Vazio</span> caminhão vazio</span><span><span class="tag Alerta">Alerta</span> ponto de alerta</span><span>Ordem do trajeto saindo da usina</span></div>';
+    document.body.appendChild(box);
+    try {
+      await new Promise(function (r) { var im = box.querySelector("img"); if (im.complete) r(); else { im.onload = im.onerror = r; } });
+      return await window.htmlToImage.toBlob(box, { pixelRatio: 2, backgroundColor: "#EDF0EA", style: { position: "static", left: "0", top: "0", margin: "0" } });
+    } finally { box.remove(); }
+  }
+  async function foto(acao, b) {
+    var nota = $("foto-nota"), t0 = b.textContent;
+    if (!window.htmlToImage) { nota.textContent = "Não foi possível carregar o gerador de imagem."; return; }
+    b.disabled = true; b.textContent = "Gerando…";
+    try {
+      if (acao === "copiar") {
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": gerarImagem() })]);
+        nota.textContent = "Imagem copiada. Cole com Ctrl+V no WhatsApp ou no e-mail.";
+      } else {
+        var blob = await gerarImagem(), a = document.createElement("a");
+        a.href = URL.createObjectURL(blob); a.download = "rotogramas-frentes-" + hoje().split("/").reverse().join("-") + ".png";
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+        nota.textContent = "Imagem baixada.";
+      }
+    } catch (err) {
+      nota.textContent = err && err.message === "vazio" ? "Nenhuma frente com fazenda que tenha cercas no trajeto. Escolha as fazendas primeiro." : "Não foi possível gerar a imagem. Use o Chrome ou o Edge atualizados.";
+    }
+    b.disabled = false; b.textContent = t0;
+  }
   conteudo.addEventListener("click", function (e) {
+    var bf = e.target.closest("button[data-foto]");
+    if (bf) { foto(bf.getAttribute("data-foto"), bf); return; }
     var b = e.target.closest("button[data-limpar]");
     if (b) { var n = b.getAttribute("data-limpar"); trocar(n, null); var i = $("faz-" + n); if (i) i.focus(); }
   });

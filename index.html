@@ -68,6 +68,18 @@ ol.rota li:last-child::before{bottom:50%}
 .placa{display:grid;place-items:center;width:2.7rem;height:2.7rem;border-radius:50%;background:#fff;border:5px solid var(--placa);font-family:var(--display);font-weight:800;font-size:1rem;line-height:1;color:#111}
 .placa.alto{width:2.7rem;font-size:.95rem}
 li.minimo .placa{box-shadow:0 0 0 3px rgba(200,38,43,.18)}
+.acoes{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .7rem;margin-bottom:1rem}
+.acoes button{font:inherit;font-weight:700;font-size:.92rem;color:#fff;background:var(--verde);border:0;border-radius:999px;padding:.55rem 1.1rem;cursor:pointer}
+.acoes button:disabled{opacity:.6;cursor:progress}
+.acoes-nota{font-size:.85rem;color:var(--muted)}
+.foto{position:fixed;left:-20000px;top:0;padding:24px;background:var(--bg);display:grid;gap:16px}
+.foto-cab{display:flex;align-items:center;gap:18px;padding:18px 22px;border-radius:14px;background:linear-gradient(90deg,#0A2A19,#0F4A2A);color:#fff;border-bottom:4px solid var(--maq)}
+.foto-cab img{height:40px}
+.foto-cab h2{font-weight:800;font-size:1.6rem}
+.foto-cab p{margin:.25rem 0 0;color:#BFD3C6;font-size:.95rem}
+.foto .frentes{align-items:start}
+.faz-foto{font-weight:700;font-size:1rem}
+.foto-leg{padding:0 4px}
 .rodape{margin-top:2rem;font-size:.8rem;color:var(--muted);text-align:center}
 @media (prefers-reduced-motion:no-preference){.frente{transition:box-shadow .15s}.frente:hover{box-shadow:0 3px 10px rgba(10,42,25,.12)}}
 </style>
@@ -90,6 +102,7 @@ li.minimo .placa{box-shadow:0 0 0 3px rgba(200,38,43,.18)}
   </section>
 </main>
 <p class="rodape gut">Desenvolvido por Jefferson Thomaz</p>
-<script src="dados.js?v=202612110900"></script>
-<script src="app.js?v=202612110900"></script>
+<script src="html-to-image.min.js?v=202612110905"></script>
+<script src="dados.js?v=202612110905"></script>
+<script src="app.js?v=202612110905"></script>
 </body></html>
