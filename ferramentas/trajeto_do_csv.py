@@ -45,9 +45,8 @@ def simplificar(pts, tol_km=0.012):
 
 def main(arq, cod, saida):
     P = ler(arq)
-    # Do último ponto parado/dentro da fazenda (início do movimento) até a chegada ao Pátio Externo da usina.
+    # Da saída da fazenda (último ponto dentro dos talhões) até a chegada ao Pátio Externo da usina: a volta carregado.
     usina = (-18.7507, -48.61409)
-    fim = next((i for i, x in enumerate(P) if dist(x["c"], usina) < 0.35), len(P) - 1)
     # Início: último ponto dentro dos talhões da fazenda (Solinftec) antes de chegar à usina; sem talhões, o começo do arquivo.
     ini = 0
     arq_t = os.path.join(os.path.dirname(os.path.abspath(saida)), "..", "..", "base", "talhoes.json.gz")
@@ -70,9 +69,14 @@ def main(arq, cod, saida):
                 if c:
                     return True
             return False
-        for i in range(fim):
-            if dentro(P[i]["c"]):
-                ini = i
+        dentro_i = [i for i, x in enumerate(P) if dentro(x["c"])]
+        if not dentro_i:
+            sys.exit("O veículo não entrou nos talhões da fazenda %s neste arquivo." % cod)
+        # Volta carregado: último ponto dentro da fazenda e a primeira chegada à usina depois dele.
+        ini = dentro_i[-1]
+    fim = next((i for i in range(ini, len(P)) if dist(P[i]["c"], usina) < 0.35), len(P) - 1)
+    if fim <= ini:
+        sys.exit("Não achei a chegada à usina depois da saída da fazenda.")
     trecho = P[ini:fim + 1]
     linha = simplificar([x["c"] for x in trecho])
     pontos = {}

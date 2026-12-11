@@ -87,8 +87,10 @@ def main(cad, priv, saida):
     import html as _html
     def chave(s):
         s = unicodedata.normalize("NFKD", _html.unescape(s)).encode("ascii", "ignore").decode().upper()
+        s = re.sub(r"\(.*?\)", " ", s)  # "(PÉ DE ABACATE)", "(OCLESIO)"
         s = re.sub(r"[^A-Z ]", " ", s)
-        return [w for w in s.split() if w not in ("ALERTA", "VELOCIDADE", "MAXIMA", "DO", "DA", "DE", "A", "O", "E", "NO", "NA")]
+        return [w for w in s.split() if w not in ("ALERTA", "ALETA", "VELOCIDADE", "MAXIMA", "DO", "DA", "DE", "A", "O", "E", "NO", "NA",
+                                                  "KM", "H", "TRAJETO", "CARREGADO", "VAZIO", "F")]
     traj = {}
     pasta_t = os.path.join(priv, "trajetos")
     for arq in sorted(os.listdir(pasta_t)) if os.path.isdir(pasta_t) else []:
