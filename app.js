@@ -176,14 +176,35 @@
       mapaL = L.map("mapa", { zoomControl: true });
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 18, attribution: "Imagens © Esri" }).addTo(mapaL);
       var cont = L.featureGroup(G.r.map(function (a) { return L.polygon(aneis(a), { color: "#E9A800", weight: 1.5, fillColor: "#E9A800", fillOpacity: .18 }); })).addTo(mapaL);
-      L.polyline([I.c, G.c], { color: "#fff", weight: 2, dashArray: "6 6", opacity: .9 }).addTo(mapaL);
+      // Trajeto real (11/12/2026): linha do Histórico Detalhado do vFleets e as cercas nos pontos de referência de mesmo nome.
+      var TJ = D.trajetos && D.trajetos[cod], fimC = TJ ? TJ.linha[0] : G.c, limites = L.featureGroup().addTo(mapaL);
+      if (TJ) {
+        L.polyline(TJ.linha, { color: "#0A2A19", weight: 8, opacity: .55 }).addTo(mapaL);
+        L.polyline(TJ.linha, { color: "#E9A800", weight: 4, opacity: 1 }).addTo(mapaL);
+        f.rota.forEach(function (c, i) {
+          var pt = TJ.cercas[c], C = D.cercas[c];
+          if (!pt) return;
+          L.marker(pt, { icon: L.divIcon({ className: "", html: '<span class="placa-m">' + C.lim + "</span>", iconSize: [30, 30], iconAnchor: [15, 15] }), zIndexOffset: 500 })
+            .addTo(limites).bindTooltip((i + 1) + ". " + C.nome + " · " + C.lim + " km/h (" + C.carga.toLowerCase() + ")", { direction: "top", offset: [0, -14], className: "rot-tip" });
+        });
+      } else {
+        L.polyline([I.c, G.c], { color: "#fff", weight: 2, dashArray: "6 6", opacity: .9 }).addTo(mapaL);
+      }
       var pino = function (cor, txt) { return L.divIcon({ className: "", html: '<span class="pino" style="background:' + cor + '">' + txt + "</span>", iconSize: [34, 34], iconAnchor: [17, 17] }); };
-      L.marker(I.c, { icon: pino("#0F4A2A", "I"), title: "Ponto inicial" }).addTo(mapaL).bindTooltip("Início · " + I.nome, { permanent: true, direction: "right", offset: [14, 0], className: "rot-tip" });
-      L.marker(G.c, { icon: pino("#C8262B", "F"), title: "Ponto final" }).addTo(mapaL).bindTooltip("Fim · " + f.nome, { permanent: true, direction: "right", offset: [14, 0], className: "rot-tip" });
-      mapaL.fitBounds(cont.getBounds().extend(I.c), { padding: [50, 50] });
+      L.marker(I.c, { icon: pino("#0F4A2A", "I"), title: "Ponto inicial", zIndexOffset: 1000 }).addTo(mapaL).bindTooltip("Início · " + I.nome, { permanent: true, direction: "right", offset: [14, 0], className: "rot-tip" });
+      L.marker(fimC, { icon: pino("#C8262B", "F"), title: "Ponto final", zIndexOffset: 1000 }).addTo(mapaL).bindTooltip("Fim · " + f.nome, { permanent: true, direction: "right", offset: [14, 0], className: "rot-tip" });
+      var caixa = cont.getBounds().extend(I.c);
+      if (TJ) caixa.extend(L.latLngBounds(TJ.linha));
+      mapaL.fitBounds(caixa, { padding: [50, 50] });
       setTimeout(function () { if (mapaL) mapaL.invalidateSize(); }, 50);
-      var km = mapaL.distance(I.c, G.c) / 1000;
-      $("dlg-nota").textContent = "Distância em linha reta: " + km.toFixed(1).replace(".", ",") + " km. A linha tracejada só liga os dois pontos; não é o caminho da estrada.";
+      if (TJ) {
+        var achadas = f.rota.filter(function (c) { return TJ.cercas[c]; }).length;
+        $("dlg-nota").textContent = "Trajeto real feito pelo veículo " + TJ.fonte.split(" - ")[0] + " em " + TJ.fonte.split(", ")[1] + " (saída " + TJ.saida + ", chegada " + TJ.chegada + ", " + String(TJ.km).replace(".", ",") +
+          " km). " + achadas + " de " + f.rota.length + " cercas localizadas no mapa; rodovia, estrada de terra e perímetro urbano são trechos e não aparecem como ponto. Passe o mouse nas placas para ver o nome.";
+      } else {
+        var km = mapaL.distance(I.c, G.c) / 1000;
+        $("dlg-nota").textContent = "Distância em linha reta: " + km.toFixed(1).replace(".", ",") + " km. A linha tracejada só liga os dois pontos; ainda não temos o trajeto real desta fazenda.";
+      }
     }, function () { $("dlg-nota").textContent = "Não foi possível carregar o mapa. Verifique a internet e tente de novo."; });
   }
   document.addEventListener("click", function (e) {

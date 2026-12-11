@@ -82,7 +82,41 @@ def main(cad, priv, saida):
                 w = max(float(t[4] or 0), 0.01)
                 sx += mx / n_ * w; sy += my / n_ * w; sa += w
             geo[f["cod"]] = {"c": [round(sy / sa / 1e5, 5), round(sx / sa / 1e5, 5)], "r": [t[5] for t in ts]}
-    D = {"cercas": cercas, "fazendas": faz, "geo": geo, "inicio": {"nome": "Usina · Pátio Externo", "c": [-18.7507, -48.61409]}, "abas": [
+    # Trajetos reais (11/12/2026): trajetos/COD.json, tirados do Histórico Detalhado do vFleets (ferramentas/trajeto_do_csv.py).
+    # A posição de cada cerca vem do ponto de referência do vFleets com o mesmo nome (ex.: "TREVO XAPETUBA" -> cerca 5).
+    import html as _html
+    def chave(s):
+        s = unicodedata.normalize("NFKD", _html.unescape(s)).encode("ascii", "ignore").decode().upper()
+        s = re.sub(r"[^A-Z ]", " ", s)
+        return [w for w in s.split() if w not in ("ALERTA", "VELOCIDADE", "MAXIMA", "DO", "DA", "DE", "A", "O", "E", "NO", "NA")]
+    traj = {}
+    pasta_t = os.path.join(priv, "trajetos")
+    for arq in sorted(os.listdir(pasta_t)) if os.path.isdir(pasta_t) else []:
+        if not arq.endswith(".json"):
+            continue
+        T_ = json.load(open(os.path.join(pasta_t, arq), encoding="utf-8"))
+        f = next((x for x in faz if x["cod"] == T_["fazenda"]), None)
+        if not f:
+            continue
+        pos = {}
+        for c in f["rota"]:
+            if cercas[str(c)]["lim"] >= 40:  # rodovia, estrada de terra, perímetro urbano: são trechos, não um ponto
+                continue
+            kc = chave(cercas[str(c)]["nome"])
+            melhor = None
+            for nome, pt in T_["pontos"].items():
+                kp = chave(nome)
+                # nome igual, ou o nome do ponto contido no da cerca ("TREVO XAPETUBA" na "TREVO XAPETUBA CANÁPOLIS");
+                # o contrário não ("TREVÃO DE CANÁPOLIS" não é o "TREVÃO VIADUTO CANÁPOLIS").
+                if kp and (kp == kc or (len(kp) >= 2 and set(kp) <= set(kc))):
+                    alerta = "ALERTA" in nome.upper()
+                    if melhor is None or (melhor[0] and not alerta):
+                        melhor = (alerta, pt)
+            if melhor:
+                pos[str(c)] = melhor[1]
+        traj[f["cod"]] = {"linha": T_["linha"], "fonte": T_["fonte"], "saida": T_["saida"], "chegada": T_["chegada"], "km": T_["km"], "cercas": pos}
+        print("Trajeto %s: %d de %d cercas localizadas" % (f["cod"], len(pos), len(f["rota"])))
+    D = {"cercas": cercas, "fazendas": faz, "geo": geo, "trajetos": traj, "inicio": {"nome": "Usina · Pátio Externo", "c": [-18.7507, -48.61409]}, "abas": [
         {"id": "ctt", "nome": "CTT", "titulo": "frentes de colheita", "frentes": [1, 2, 3, 4, 5, 11, 13, 34, 37]},
         {"id": "fert", "nome": "Fertirrigação", "titulo": "frentes de fertirrigação", "frentes": [3, 4, 5, 6]}]}
 
