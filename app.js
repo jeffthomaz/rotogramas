@@ -72,8 +72,14 @@
     }
     return null;
   }
+  // Fertirrigação (11/12/2026): ponto de carregamento da vinhaça de cada frente, guardado junto com a fazenda ("c" + frente).
+  var CARREGAMENTOS = ["Saci", "São José", "Pouso Alegre"];
   function quadro(n, esc_, foto) {
     var f = esc_ ? D.fazendas.filter(function (x) { return x.cod === esc_; })[0] : null;
+    var carr = ABA === "fert" ? (escolhas()["c" + n] || "") : "";
+    var blocoCarr = ABA !== "fert" ? "" : foto ? (carr ? '<span class="carr-foto">Carregamento: <b>' + esc(carr) + "</b></span>" : "") :
+      '<label for="carr-' + n + '">Carregamento</label><select id="carr-' + n + '" data-carr="' + n + '"><option value="">Escolha o ponto de carregamento</option>' +
+      CARREGAMENTOS.map(function (c) { return '<option' + (c === carr ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("") + "</select>";
     var corpo, resumo;
     if (!f) {
       resumo = "Nenhuma fazenda escolhida";
@@ -95,12 +101,12 @@
       (foto ? "" : '<span class="arrastar" draggable="true" data-arrastar="' + n + '" title="Arraste para mudar o quadro de lugar" aria-hidden="true">⠿</span>') +
       '<span class="num">' + n + "</span><div><h2>FRENTE " + n + '</h2><p class="resumo">' + resumo + "</p></div>" +
       (foto ? "" : '<span class="setas"><button type="button" data-mover="-1" data-n="' + n + '" aria-label="Mover a Frente ' + n + ' para antes">◀</button><button type="button" data-mover="1" data-n="' + n + '" aria-label="Mover a Frente ' + n + ' para depois">▶</button></span>') + "</header>" +
-      (foto ? '<div class="escolha"><span class="faz-foto">' + esc(rotulo(f)) + "</span></div>" :
+      (foto ? '<div class="escolha"><span class="faz-foto">' + esc(rotulo(f)) + "</span>" + blocoCarr + "</div>" :
       '<div class="escolha"><label for="faz-' + n + '">Fazenda da frente</label><div class="linha">' +
       '<input id="faz-' + n + '" list="lista-fazendas" placeholder="Código ou nome da fazenda" value="' + (f ? esc(rotulo(f)) : "") + '" data-faz="' + n + '" autocomplete="off">' +
       (f && ABA === "ctt" && D.geo && D.geo[f.cod] ? '<button type="button" class="b-mapa" data-mapa="' + esc(f.cod) + '" title="Ver no mapa o ponto inicial e o final" aria-label="Ver no mapa a ' + esc(f.nome) + '"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></button>' : "") +
       (f ? '<button type="button" data-limpar="' + n + '">Limpar</button>' : "") + "</div>" +
-      '<p class="aviso-escolha" id="av-' + n + '" role="alert"></p></div>') + corpo + "</article>";
+      '<p class="aviso-escolha" id="av-' + n + '" role="alert"></p>' + blocoCarr + "</div>") + corpo + "</article>";
   }
   function desenhar() {
     var E = escolhas(), A = abaAtual();
@@ -128,6 +134,16 @@
     try { el.replaceWith(t.firstChild); } catch (e) {}
   }
   conteudo.addEventListener("change", function (e) {
+    var sc = e.target.closest("select[data-carr]");
+    if (sc) {
+      var nc = sc.getAttribute("data-carr"), E2 = escolhas();
+      if (sc.value) E2["c" + nc] = sc.value; else delete E2["c" + nc];
+      salvarEscolhas(E2);
+      var el = conteudo.querySelector('[data-frente="' + nc + '"]'), t = document.createElement("div");
+      t.innerHTML = quadro(+nc, E2[nc]); if (el) el.replaceWith(t.firstChild);
+      var ns = $("carr-" + nc); if (ns) ns.focus();
+      return;
+    }
     var inp = e.target.closest("input[data-faz]");
     if (!inp) return;
     var n = inp.getAttribute("data-faz"), f = porRotulo(inp.value);
@@ -144,7 +160,7 @@
       var f = E[n] && D.fazendas.filter(function (x) { return x.cod === E[n]; })[0]; return f && f.rota.length;
     });
     if (!ativas.length) throw new Error("vazio");
-    var col = Math.min(3, ativas.length), w = col * 470 + (col - 1) * 16 + 48;
+    var col = Math.min(3, ativas.length), w = Math.max(760, col * 470 + (col - 1) * 16 + 48);
     var box = document.createElement("div");
     box.className = "foto"; box.style.width = w + "px";
     box.innerHTML = '<div class="foto-cab"><img src="logo-branco.png" alt=""><div><h2>ROTOGRAMAS MONITORAMENTO COMPORTAMENTAL · ' + esc(A.nome.toUpperCase()) + "</h2><p>Cercas de velocidade no trajeto das " + esc(A.titulo) + " · " + hoje() + "</p></div></div>" +
