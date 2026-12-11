@@ -170,10 +170,15 @@
     $("dlg-titulo").textContent = f.cod + " · " + f.nome;
     $("dlg-nota").textContent = "Carregando o mapa…";
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
-    carregarLeaflet().then(function () {
+    carregarLeaflet().then(function () { try { desenharMapa(f, G, I, cod); } catch (err) { console.error(err); $("dlg-nota").textContent = "Erro ao desenhar o mapa: " + (err && err.message || err); } },
+      function () { $("dlg-nota").textContent = "Não foi possível carregar o mapa. Verifique a internet e tente de novo."; });
+  }
+  function desenharMapa(f, G, I, cod) {
+    {
       if (mapaL) { mapaL.remove(); mapaL = null; }
       var L = window.L;
-      mapaL = L.map("mapa", { zoomControl: true });
+      // A vista tem que existir antes de pôr polígonos e linhas (o Leaflet recusa: "Set map center and zoom first").
+      mapaL = L.map("mapa", { zoomControl: true }).setView(I.c, 11);
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 18, attribution: "Imagens © Esri" }).addTo(mapaL);
       var cont = L.featureGroup(G.r.map(function (a) { return L.polygon(aneis(a), { color: "#E9A800", weight: 1.5, fillColor: "#E9A800", fillOpacity: .18 }); })).addTo(mapaL);
       // Trajeto real (11/12/2026): linha do Histórico Detalhado do vFleets e as cercas nos pontos de referência de mesmo nome.
@@ -205,7 +210,7 @@
         var km = mapaL.distance(I.c, G.c) / 1000;
         $("dlg-nota").textContent = "Distância em linha reta: " + km.toFixed(1).replace(".", ",") + " km. A linha tracejada só liga os dois pontos; ainda não temos o trajeto real desta fazenda.";
       }
-    }, function () { $("dlg-nota").textContent = "Não foi possível carregar o mapa. Verifique a internet e tente de novo."; });
+    }
   }
   document.addEventListener("click", function (e) {
     var d = $("dlg-mapa");
