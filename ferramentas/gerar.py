@@ -116,7 +116,7 @@ def main(cad, priv, saida):
                         melhor = (alerta, pt)
             if melhor:
                 pos[str(c)] = melhor[1]
-        traj[f["cod"]] = {"linha": T_["linha"], "fonte": T_["fonte"], "saida": T_["saida"], "chegada": T_["chegada"], "km": T_["km"], "cercas": pos}
+        traj[f["cod"]] = {"linha": T_["linha"], "fonte": T_["fonte"], "saida": T_["saida"], "chegada": T_["chegada"], "km": T_["km"], "sentido": T_.get("sentido", "volta"), "cercas": pos}
         print("Trajeto %s: %d de %d cercas localizadas" % (f["cod"], len(pos), len(f["rota"])))
     D = {"cercas": cercas, "fazendas": faz, "geo": geo, "trajetos": traj, "inicio": {"nome": "Usina · Pátio Externo", "c": [-18.7507, -48.61409]}, "abas": [
         {"id": "ctt", "nome": "CTT", "titulo": "frentes de colheita", "frentes": [1, 2, 3, 4, 5, 11, 13, 34, 37]},

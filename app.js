@@ -204,7 +204,9 @@
       setTimeout(function () { if (mapaL) mapaL.invalidateSize(); }, 50);
       if (TJ) {
         var achadas = f.rota.filter(function (c) { return TJ.cercas[c]; }).length;
-        $("dlg-nota").textContent = "Trajeto real feito pelo veículo " + TJ.fonte.split(" - ")[0] + " em " + TJ.fonte.split(", ")[1] + " (saída " + TJ.saida + ", chegada " + TJ.chegada + ", " + String(TJ.km).replace(".", ",") +
+        var ida = TJ.sentido === "ida";
+        $("dlg-nota").textContent = "Trajeto real feito pelo veículo " + TJ.fonte.split(" - ")[0] + " em " + TJ.fonte.split(", ")[1] +
+          (ida ? " na ida, vazio (saiu da usina " + TJ.saida + ", chegou à fazenda " + TJ.chegada : " na volta, carregado (saiu da fazenda " + TJ.saida + ", chegou à usina " + TJ.chegada) + ", " + String(TJ.km).replace(".", ",") +
           " km). " + achadas + " de " + f.rota.length + " cercas localizadas no mapa; rodovia, estrada de terra e perímetro urbano são trechos e não aparecem como ponto. Passe o mouse nas placas para ver o nome.";
       } else {
         var km = mapaL.distance(I.c, G.c) / 1000;

@@ -74,17 +74,24 @@ def main(arq, cod, saida):
             sys.exit("O veículo não entrou nos talhões da fazenda %s neste arquivo." % cod)
         # Volta carregado: último ponto dentro da fazenda e a primeira chegada à usina depois dele.
         ini = dentro_i[-1]
-    fim = next((i for i in range(ini, len(P)) if dist(P[i]["c"], usina) < 0.35), len(P) - 1)
-    if fim <= ini:
-        sys.exit("Não achei a chegada à usina depois da saída da fazenda.")
+    fim = next((i for i in range(ini, len(P)) if dist(P[i]["c"], usina) < 0.35), None)
+    sentido = "volta"
+    if fim is None:
+        # Sem a volta no arquivo (termina na fazenda): usa a ida, da última saída da usina até entrar na fazenda,
+        # e inverte a linha para ficar no mesmo sentido (fazenda -> usina).
+        ent = next(i for i in dentro_i if i > max([j for j in range(dentro_i[0]) if dist(P[j]["c"], usina) < 0.35] or [0]))
+        sai = max([j for j in range(ent) if dist(P[j]["c"], usina) < 0.35] or [0])
+        ini, fim, sentido = sai, ent, "ida"
     trecho = P[ini:fim + 1]
     linha = simplificar([x["c"] for x in trecho])
+    if sentido == "ida":
+        linha = linha[::-1]
     pontos = {}
     for x in trecho:
         if x["p"] and x["p"] != "-":
             pontos.setdefault(x["p"], []).append(x["c"])
     json.dump({"fazenda": cod, "fonte": "%s, %s" % (trecho[0]["veic"], trecho[0]["h"][:10]), "saida": trecho[0]["h"][11:16],
-               "chegada": trecho[-1]["h"][11:16], "km": round(sum(dist(linha[i], linha[i + 1]) for i in range(len(linha) - 1)), 1),
+               "chegada": trecho[-1]["h"][11:16], "sentido": sentido, "km": round(sum(dist(linha[i], linha[i + 1]) for i in range(len(linha) - 1)), 1),
                "linha": linha, "pontos": {k: v[len(v) // 2] for k, v in pontos.items()}},
               open(saida, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
     print("%d pontos -> %d na linha, %d pontos de referência, %s km" % (len(trecho), len(linha), len(pontos), round(sum(dist(linha[i], linha[i + 1]) for i in range(len(linha) - 1)), 1)))
