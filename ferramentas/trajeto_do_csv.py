@@ -81,7 +81,8 @@ def main(arq, cod, saida):
         # e inverte a linha para ficar no mesmo sentido (fazenda -> usina).
         ent = next(i for i in dentro_i if i > max([j for j in range(dentro_i[0]) if dist(P[j]["c"], usina) < 0.35] or [0]))
         sai = max([j for j in range(ent) if dist(P[j]["c"], usina) < 0.35] or [0])
-        ini, fim, sentido = sai, ent, "ida"
+        # Vai até o fim do arquivo: o arquivo termina no ponto de chegada (ex.: 1037, ponto indicado pelo Jefferson às 08:57).
+        ini, fim, sentido = sai, len(P) - 1, "ida"
     trecho = P[ini:fim + 1]
     linha = simplificar([x["c"] for x in trecho])
     if sentido == "ida":
