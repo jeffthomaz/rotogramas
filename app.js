@@ -29,6 +29,24 @@
     Object.keys(E).forEach(function (n) { o[ABA + ":" + n] = E[n]; });
     try { localStorage.setItem(ESCOLHAS, JSON.stringify(o)); } catch (e) {}
   }
+  // Ordem dos quadros (11/12/2026): arrastar e soltar, ou as setas; guardada por aba neste navegador.
+  function ordem(A) {
+    var o; try { o = (JSON.parse(localStorage.getItem("rotogramas-ordem") || "{}") || {})[A.id]; } catch (e) { o = null; }
+    o = (o || []).filter(function (n) { return A.frentes.indexOf(n) >= 0; });
+    return o.concat(A.frentes.filter(function (n) { return o.indexOf(n) < 0; }));
+  }
+  function salvarOrdem(A, o) {
+    var t; try { t = JSON.parse(localStorage.getItem("rotogramas-ordem") || "{}") || {}; } catch (e) { t = {}; }
+    if (o) t[A.id] = o; else delete t[A.id];
+    try { localStorage.setItem("rotogramas-ordem", JSON.stringify(t)); } catch (e) {}
+  }
+  function mover(n, para) {
+    var A = abaAtual(), o = ordem(A), i = o.indexOf(n);
+    if (i < 0) return;
+    o.splice(i, 1);
+    if (typeof para === "number") o.splice(Math.max(0, Math.min(o.length, para)), 0, n);
+    salvarOrdem(A, o);
+  }
   function abaAtual() { return D.abas.filter(function (a) { return a.id === ABA; })[0] || D.abas[0]; }
 
   function entrar(raw, nome) {
@@ -73,7 +91,10 @@
           '<span class="placa' + (C.lim >= 100 ? " alto" : "") + '" aria-label="Limite ' + C.lim + ' km/h">' + C.lim + "</span></li>";
       }).join("") + "</ol>";
     }
-    return '<article class="frente" data-frente="' + n + '"><header><span class="num">' + n + "</span><div><h2>FRENTE " + n + '</h2><p class="resumo">' + resumo + "</p></div></header>" +
+    return '<article class="frente" data-frente="' + n + '"><header>' +
+      (foto ? "" : '<span class="arrastar" draggable="true" data-arrastar="' + n + '" title="Arraste para mudar o quadro de lugar" aria-hidden="true">⠿</span>') +
+      '<span class="num">' + n + "</span><div><h2>FRENTE " + n + '</h2><p class="resumo">' + resumo + "</p></div>" +
+      (foto ? "" : '<span class="setas"><button type="button" data-mover="-1" data-n="' + n + '" aria-label="Mover a Frente ' + n + ' para antes">◀</button><button type="button" data-mover="1" data-n="' + n + '" aria-label="Mover a Frente ' + n + ' para depois">▶</button></span>') + "</header>" +
       (foto ? '<div class="escolha"><span class="faz-foto">' + esc(rotulo(f)) + "</span></div>" :
       '<div class="escolha"><label for="faz-' + n + '">Fazenda da frente</label><div class="linha">' +
       '<input id="faz-' + n + '" list="lista-fazendas" placeholder="Código ou nome da fazenda" value="' + (f ? esc(rotulo(f)) : "") + '" data-faz="' + n + '" autocomplete="off">' +
@@ -93,7 +114,8 @@
       '<div class="intro"><p>Escolha a fazenda de cada frente. A lista mostra as cercas na ordem do trajeto, saindo da usina, com o limite de velocidade de cada uma. O menor limite do trajeto fica destacado.</p>' +
       '<div class="legenda"><span><span class="tag Carregado">Carregado</span> limite para o caminhão carregado (vale para toda cerca sem limite de vazio)</span><span><span class="tag Vazio">Vazio</span> limite para o caminhão vazio</span></div></div>' +
       '<datalist id="lista-fazendas">' + D.fazendas.map(function (f) { return '<option value="' + esc(rotulo(f)) + '">' + (f.rota.length ? f.rota.length + " cercas" : "sem cercas") + "</option>"; }).join("") + "</datalist>" +
-      '<div class="frentes' + (A.frentes.length === 4 ? " frentes4" : "") + '">' + A.frentes.map(function (n) { return quadro(n, E[n]); }).join("") + "</div>";
+      '<div class="frentes' + (A.frentes.length === 4 ? " frentes4" : "") + '">' + ordem(A).map(function (n) { return quadro(n, E[n]); }).join("") + "</div>" +
+      (JSON.stringify(ordem(A)) !== JSON.stringify(A.frentes) ? '<p class="ordem-nota">Quadros em ordem personalizada. <button type="button" data-ordem-padrao>Voltar à ordem das frentes</button></p>' : "");
   }
   function trocar(n, cod) {
     var E = escolhas();
@@ -118,7 +140,7 @@
   // ---------- imagem (copiar / baixar): só as frentes cuja fazenda tem cercas no trajeto ----------
   function hoje() { var d = new Date(); return ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2) + "/" + d.getFullYear(); }
   async function gerarImagem() {
-    var E = escolhas(), A = abaAtual(), ativas = A.frentes.filter(function (n) {
+    var E = escolhas(), A = abaAtual(), ativas = ordem(A).filter(function (n) {
       var f = E[n] && D.fazendas.filter(function (x) { return x.cod === E[n]; })[0]; return f && f.rota.length;
     });
     if (!ativas.length) throw new Error("vazio");
@@ -219,6 +241,14 @@
     if (e.target.closest("[data-fechar-mapa]") || e.target === d) { if (d.close) d.close(); else d.removeAttribute("open"); }
   });
   conteudo.addEventListener("click", function (e) {
+    var bmv = e.target.closest("button[data-mover]");
+    if (bmv) {
+      var nn = +bmv.getAttribute("data-n"), o = ordem(abaAtual()), i = o.indexOf(nn), dir = +bmv.getAttribute("data-mover");
+      mover(nn, i + dir); desenhar();
+      var nb2 = conteudo.querySelector('button[data-mover="' + dir + '"][data-n="' + nn + '"]'); if (nb2) nb2.focus();
+      return;
+    }
+    if (e.target.closest("button[data-ordem-padrao]")) { salvarOrdem(abaAtual(), null); desenhar(); return; }
     var bm = e.target.closest("button[data-mapa]");
     if (bm) { abrirMapa(bm.getAttribute("data-mapa")); return; }
     var ba = e.target.closest("button[data-aba]");
@@ -227,6 +257,42 @@
     if (bf) { foto(bf.getAttribute("data-foto"), bf); return; }
     var b = e.target.closest("button[data-limpar]");
     if (b) { var n = b.getAttribute("data-limpar"); trocar(n, null); var i = $("faz-" + n); if (i) i.focus(); }
+  });
+
+  // ---------- arrastar e soltar os quadros ----------
+  var arrastando = null;
+  conteudo.addEventListener("dragstart", function (e) {
+    var h = e.target.closest && e.target.closest("[data-arrastar]");
+    if (!h) return;
+    arrastando = +h.getAttribute("data-arrastar");
+    var card = h.closest(".frente"); card.classList.add("movendo");
+    try { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(arrastando)); e.dataTransfer.setDragImage(card, 30, 30); } catch (x) {}
+  });
+  conteudo.addEventListener("dragover", function (e) {
+    if (arrastando == null) return;
+    var alvo = e.target.closest(".frente");
+    if (!alvo) return;
+    e.preventDefault();
+    conteudo.querySelectorAll(".frente.alvo-antes,.frente.alvo-depois").forEach(function (x) { x.classList.remove("alvo-antes", "alvo-depois"); });
+    if (+alvo.getAttribute("data-frente") === arrastando) return;
+    var r = alvo.getBoundingClientRect(), depois = (e.clientX - r.left) > r.width / 2;
+    alvo.classList.add(depois ? "alvo-depois" : "alvo-antes");
+  });
+  conteudo.addEventListener("drop", function (e) {
+    if (arrastando == null) return;
+    var alvo = e.target.closest(".frente");
+    e.preventDefault();
+    if (alvo && +alvo.getAttribute("data-frente") !== arrastando) {
+      var o = ordem(abaAtual()).filter(function (n) { return n !== arrastando; }), j = o.indexOf(+alvo.getAttribute("data-frente"));
+      if (alvo.classList.contains("alvo-depois")) j++;
+      o.splice(j, 0, arrastando); salvarOrdem(abaAtual(), o);
+    }
+    arrastando = null; desenhar();
+  });
+  conteudo.addEventListener("dragend", function () {
+    if (arrastando == null) return;
+    arrastando = null;
+    conteudo.querySelectorAll(".frente").forEach(function (x) { x.classList.remove("movendo", "alvo-antes", "alvo-depois"); });
   });
 
   // ---------- login ----------
