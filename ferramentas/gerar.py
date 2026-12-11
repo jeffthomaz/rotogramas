@@ -59,7 +59,10 @@ def main(cad, priv, saida):
         if fora:
             sys.exit("Fazenda %s cita cercas que não existem: %s" % (p[0], fora))
         faz.append({"cod": p[0].strip(), "nome": " ".join(p[1].split()), "rota": rota})
-    D = {"cercas": cercas, "fazendas": faz, "frentes": [1, 2, 3, 4, 5, 11, 13, 34, 37]}
+    # Abas (11/12/2026): CTT (colheita) e Fertirrigação, cada uma com as suas frentes; a lista de fazendas e trajetos é a mesma.
+    D = {"cercas": cercas, "fazendas": faz, "abas": [
+        {"id": "ctt", "nome": "CTT", "titulo": "frentes de colheita", "frentes": [1, 2, 3, 4, 5, 11, 13, 34, 37]},
+        {"id": "fert", "nome": "Fertirrigação", "titulo": "frentes de fertirrigação", "frentes": [3, 4, 5, 6]}]}
 
     liberados = {norm(u).lower() for u in json.load(open(os.path.join(priv, "usuarios.json"), encoding="utf-8"))["usuarios"]}
     arq_ch = os.path.join(priv, "chave.json")

@@ -68,6 +68,13 @@ ol.rota li:last-child::before{bottom:50%}
 .placa{display:grid;place-items:center;width:2.7rem;height:2.7rem;border-radius:50%;background:#fff;border:5px solid var(--placa);font-family:var(--display);font-weight:800;font-size:1rem;line-height:1;color:#111}
 .placa.alto{width:2.7rem;font-size:.95rem}
 li.minimo .placa{box-shadow:0 0 0 3px rgba(200,38,43,.18)}
+.abas{display:flex;flex-wrap:wrap;gap:.6rem;margin-bottom:1.1rem}
+.abas button{flex:1 1 0;min-width:max-content;display:inline-flex;align-items:center;justify-content:center;gap:.6rem;min-height:3.1rem;font-family:var(--display);font-weight:700;font-size:1.1rem;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:.5rem 1.2rem;cursor:pointer;box-shadow:0 1px 3px rgba(10,42,25,.08)}
+.abas button:hover{border-color:var(--ink)}
+.abas button[aria-selected=true]{background:var(--maq);border-color:var(--maq);color:var(--maq-ink);box-shadow:0 2px 6px rgba(10,42,25,.18)}
+.abas .aba-ic{display:inline-grid;place-items:center;width:2.05rem;height:2.05rem;border-radius:50%;background:rgba(15,74,42,.1);font-size:1.1rem}
+.abas button[aria-selected=true] .aba-ic{background:#fff}
+@media (min-width:1300px){.frentes.frentes4{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .acoes{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .7rem;margin-bottom:1rem}
 .acoes button{font:inherit;font-weight:700;font-size:.92rem;color:#fff;background:var(--verde);border:0;border-radius:999px;padding:.55rem 1.1rem;cursor:pointer}
 .acoes button:disabled{opacity:.6;cursor:progress}
@@ -86,7 +93,7 @@ li.minimo .placa{box-shadow:0 0 0 3px rgba(200,38,43,.18)}
 </head><body>
 <header class="band"><div class="band-in gut">
   <img src="logo-branco.png" alt="Bioenergética Aroeira">
-  <div><h1>ROTOGRAMAS MONITORAMENTO COMPORTAMENTAL</h1><p>Cercas de velocidade no trajeto de cada frente de colheita</p></div>
+  <div><h1>ROTOGRAMAS MONITORAMENTO COMPORTAMENTAL</h1><p>Cercas de velocidade no trajeto de cada frente</p></div>
   <div class="quem" id="quem" hidden><span id="quem-nome"></span><button type="button" id="sair">Sair</button></div>
 </div></header>
 <main class="gut" id="conteudo">
@@ -102,7 +109,7 @@ li.minimo .placa{box-shadow:0 0 0 3px rgba(200,38,43,.18)}
   </section>
 </main>
 <p class="rodape gut">Desenvolvido por Jefferson Thomaz</p>
-<script src="html-to-image.min.js?v=202612110905"></script>
-<script src="dados.js?v=202612110905"></script>
-<script src="app.js?v=202612110905"></script>
+<script src="html-to-image.min.js?v=202612110915"></script>
+<script src="dados.js?v=202612110915"></script>
+<script src="app.js?v=202612110915"></script>
 </body></html>

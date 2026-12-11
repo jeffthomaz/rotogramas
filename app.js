@@ -16,12 +16,26 @@
   function guardar(chave, v) { try { if (v == null) sessionStorage.removeItem(chave); else sessionStorage.setItem(chave, JSON.stringify(v)); } catch (e) {} }
   function ler(chave) { try { return JSON.parse(sessionStorage.getItem(chave) || "null"); } catch (e) { return null; } }
   // As fazendas escolhidas ficam neste navegador (localStorage), para valerem de um dia para o outro.
-  function escolhas() { try { return JSON.parse(localStorage.getItem(ESCOLHAS) || "{}") || {}; } catch (e) { return {}; } }
-  function salvarEscolhas(o) { try { localStorage.setItem(ESCOLHAS, JSON.stringify(o)); } catch (e) {} }
+  // Cada aba guarda as suas escolhas ("ctt:3" e "fert:3" são frentes diferentes). Escolhas antigas, sem aba, eram da CTT.
+  var ABA = "ctt";
+  function todas() {
+    var o; try { o = JSON.parse(localStorage.getItem(ESCOLHAS) || "{}") || {}; } catch (e) { o = {}; }
+    Object.keys(o).forEach(function (k) { if (k.indexOf(":") < 0) { if (!o["ctt:" + k]) o["ctt:" + k] = o[k]; delete o[k]; } });
+    return o;
+  }
+  function escolhas() { var o = todas(), r = {}; Object.keys(o).forEach(function (k) { if (k.indexOf(ABA + ":") === 0) r[k.slice(ABA.length + 1)] = o[k]; }); return r; }
+  function salvarEscolhas(E) {
+    var o = todas(); Object.keys(o).forEach(function (k) { if (k.indexOf(ABA + ":") === 0) delete o[k]; });
+    Object.keys(E).forEach(function (n) { o[ABA + ":" + n] = E[n]; });
+    try { localStorage.setItem(ESCOLHAS, JSON.stringify(o)); } catch (e) {}
+  }
+  function abaAtual() { return D.abas.filter(function (a) { return a.id === ABA; })[0] || D.abas[0]; }
 
   function entrar(raw, nome) {
     return aes(raw).then(function (k) { return abrir(k, R.dados, "rotogramas"); }).then(function (b) {
       D = JSON.parse(dec.decode(b));
+      if (!D.abas) D.abas = [{ id: "ctt", nome: "CTT", titulo: "frentes de colheita", frentes: D.frentes }];
+      try { var a0 = localStorage.getItem("rotogramas-aba"); if (D.abas.some(function (a) { return a.id === a0; })) ABA = a0; } catch (e) {}
       guardar(SESSAO, { k: b64(raw), n: nome });
       $("quem-nome").textContent = nome; $("quem").hidden = false;
       desenhar();
@@ -68,15 +82,18 @@
       '<p class="aviso-escolha" id="av-' + n + '" role="alert"></p></div>') + corpo + "</article>";
   }
   function desenhar() {
-    var E = escolhas();
+    var E = escolhas(), A = abaAtual();
     var podeCopiar = !!(navigator.clipboard && window.ClipboardItem);
     conteudo.innerHTML =
+      '<div class="abas" role="tablist" aria-label="Áreas">' + D.abas.map(function (a) {
+        return '<button type="button" role="tab" data-aba="' + a.id + '" aria-selected="' + (a.id === A.id) + '"><span class="aba-ic" aria-hidden="true">' + (a.id === "fert" ? "💧" : "🌾") + "</span>" + esc(a.nome) + "</button>";
+      }).join("") + "</div>" +
       '<div class="acoes">' + (podeCopiar ? '<button type="button" data-foto="copiar">📋 Copiar imagem</button>' : "") +
       '<button type="button" data-foto="baixar">⬇ Baixar imagem</button><span class="acoes-nota" id="foto-nota" aria-live="polite">A imagem leva só as frentes com cercas no trajeto.</span></div>' +
       '<div class="intro"><p>Escolha a fazenda de cada frente. A lista mostra as cercas na ordem do trajeto, saindo da usina, com o limite de velocidade de cada uma. O menor limite do trajeto fica destacado.</p>' +
       '<div class="legenda"><span><span class="tag Carregado">Carregado</span> limite para o caminhão carregado</span><span><span class="tag Vazio">Vazio</span> limite para o caminhão vazio</span><span><span class="tag Alerta">Alerta</span> ponto de alerta</span></div></div>' +
       '<datalist id="lista-fazendas">' + D.fazendas.map(function (f) { return '<option value="' + esc(rotulo(f)) + '">' + (f.rota.length ? f.rota.length + " cercas" : "sem cercas") + "</option>"; }).join("") + "</datalist>" +
-      '<div class="frentes">' + D.frentes.map(function (n) { return quadro(n, E[n]); }).join("") + "</div>";
+      '<div class="frentes' + (A.frentes.length === 4 ? " frentes4" : "") + '">' + A.frentes.map(function (n) { return quadro(n, E[n]); }).join("") + "</div>";
   }
   function trocar(n, cod) {
     var E = escolhas();
@@ -101,14 +118,14 @@
   // ---------- imagem (copiar / baixar): só as frentes cuja fazenda tem cercas no trajeto ----------
   function hoje() { var d = new Date(); return ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2) + "/" + d.getFullYear(); }
   async function gerarImagem() {
-    var E = escolhas(), ativas = D.frentes.filter(function (n) {
+    var E = escolhas(), A = abaAtual(), ativas = A.frentes.filter(function (n) {
       var f = E[n] && D.fazendas.filter(function (x) { return x.cod === E[n]; })[0]; return f && f.rota.length;
     });
     if (!ativas.length) throw new Error("vazio");
     var col = Math.min(3, ativas.length), w = col * 470 + (col - 1) * 16 + 48;
     var box = document.createElement("div");
     box.className = "foto"; box.style.width = w + "px";
-    box.innerHTML = '<div class="foto-cab"><img src="logo-branco.png" alt=""><div><h2>ROTOGRAMAS MONITORAMENTO COMPORTAMENTAL</h2><p>Cercas de velocidade no trajeto das frentes de colheita · ' + hoje() + "</p></div></div>" +
+    box.innerHTML = '<div class="foto-cab"><img src="logo-branco.png" alt=""><div><h2>ROTOGRAMAS MONITORAMENTO COMPORTAMENTAL · ' + esc(A.nome.toUpperCase()) + "</h2><p>Cercas de velocidade no trajeto das " + esc(A.titulo) + " · " + hoje() + "</p></div></div>" +
       '<div class="frentes" style="grid-template-columns:repeat(' + col + ',1fr)">' + ativas.map(function (n) { return quadro(n, E[n], true); }).join("") + "</div>" +
       '<div class="legenda foto-leg"><span><span class="tag Carregado">Carregado</span> caminhão carregado</span><span><span class="tag Vazio">Vazio</span> caminhão vazio</span><span><span class="tag Alerta">Alerta</span> ponto de alerta</span><span>Ordem do trajeto saindo da usina</span></div>';
     document.body.appendChild(box);
@@ -127,7 +144,7 @@
         nota.textContent = "Imagem copiada. Cole com Ctrl+V no WhatsApp ou no e-mail.";
       } else {
         var blob = await gerarImagem(), a = document.createElement("a");
-        a.href = URL.createObjectURL(blob); a.download = "rotogramas-frentes-" + hoje().split("/").reverse().join("-") + ".png";
+        a.href = URL.createObjectURL(blob); a.download = "rotogramas-" + ABA + "-" + hoje().split("/").reverse().join("-") + ".png";
         document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
         nota.textContent = "Imagem baixada.";
       }
@@ -137,6 +154,8 @@
     b.disabled = false; b.textContent = t0;
   }
   conteudo.addEventListener("click", function (e) {
+    var ba = e.target.closest("button[data-aba]");
+    if (ba) { ABA = ba.getAttribute("data-aba"); try { localStorage.setItem("rotogramas-aba", ABA); } catch (x) {} desenhar(); var nb = conteudo.querySelector('[data-aba="' + ABA + '"]'); if (nb) nb.focus(); return; }
     var bf = e.target.closest("button[data-foto]");
     if (bf) { foto(bf.getAttribute("data-foto"), bf); return; }
     var b = e.target.closest("button[data-limpar]");
