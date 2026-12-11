@@ -52,6 +52,8 @@
   function entrar(raw, nome) {
     return aes(raw).then(function (k) { return abrir(k, R.dados, "rotogramas"); }).then(function (b) {
       D = JSON.parse(dec.decode(b));
+      LINHAS = Math.max.apply(null, D.fazendas.map(function (f) { return f.rota.length; }).concat([1]));
+      document.documentElement.style.setProperty("--linhas", LINHAS);
       if (!D.abas) D.abas = [{ id: "ctt", nome: "CTT", titulo: "frentes de colheita", frentes: D.frentes }];
       try { var a0 = localStorage.getItem("rotogramas-aba"); if (D.abas.some(function (a) { return a.id === a0; })) ABA = a0; } catch (e) {}
       guardar(SESSAO, { k: b64(raw), n: nome });
@@ -73,7 +75,7 @@
     return null;
   }
   // Fertirrigação (11/12/2026): ponto de carregamento da vinhaça de cada frente, guardado junto com a fazenda ("c" + frente).
-  var CARREGAMENTOS = ["Saci", "São José", "Pouso Alegre"];
+  var CARREGAMENTOS = ["Saci", "São José", "Pouso Alegre"], LINHAS = 13;
   function quadro(n, esc_, foto) {
     var f = esc_ ? D.fazendas.filter(function (x) { return x.cod === esc_; })[0] : null;
     var carr = ABA === "fert" ? (escolhas()["c" + n] || "") : "";
@@ -83,19 +85,21 @@
     var corpo, resumo;
     if (!f) {
       resumo = "Nenhuma fazenda escolhida";
-      corpo = '<p class="vazio-frente">Escolha a fazenda onde a frente está para ver as cercas de velocidade do trajeto.</p>';
+      corpo = '<div class="vazio-frente"><p>Escolha a fazenda onde a frente está para ver as cercas de velocidade do trajeto.</p></div>';
     } else if (!f.rota.length) {
       resumo = esc(f.nome);
-      corpo = '<p class="vazio-frente">Nenhuma cerca de velocidade cadastrada no trajeto da ' + esc(f.nome) + " (" + esc(f.cod) + ").</p>";
+      corpo = '<div class="vazio-frente"><p>Nenhuma cerca de velocidade cadastrada no trajeto da ' + esc(f.nome) + " (" + esc(f.cod) + ").</p></div>";
     } else {
       var lims = f.rota.map(function (c) { return D.cercas[c].lim; }), menor = Math.min.apply(null, lims);
       resumo = (foto ? "" : esc(f.nome) + " · ") + f.rota.length + (f.rota.length === 1 ? " cerca" : " cercas") + " · menor limite " + menor + " km/h";
       corpo = '<ol class="rota" aria-label="Cercas no trajeto, saindo da usina">' + f.rota.map(function (c, i) {
         var C = D.cercas[c];
-        return '<li class="' + (C.lim === menor ? "minimo" : "") + '" title="' + esc(C.orig) + '"><span class="ord">' + (i + 1) + "</span>" +
-          '<div><div class="cerca-nome">' + esc(C.nome) + '</div><div class="cerca-meta"><span class="tag ' + C.carga + '">' + C.carga + "</span></div></div>" +
+        // Lista compacta (11/12/2026): uma linha por cerca, com Carregado/Vazio ao lado do nome; todo quadro tem as mesmas
+        // linhas (o maior trajeto da lista), como a planilha, para os quadros ficarem do mesmo tamanho.
+        return '<li class="' + (C.lim === menor ? "minimo" : "") + '" title="' + esc(C.orig) + " · " + C.lim + ' km/h"><span class="ord">' + (i + 1) + "</span>" +
+          '<span class="cerca-nome">' + esc(C.nome) + '</span><span class="tag ' + C.carga + '">' + C.carga + "</span>" +
           '<span class="placa' + (C.lim >= 100 ? " alto" : "") + '" aria-label="Limite ' + C.lim + ' km/h">' + C.lim + "</span></li>";
-      }).join("") + "</ol>";
+      }).join("") + new Array(Math.max(0, LINHAS - f.rota.length) + 1).join('<li class="sobra" aria-hidden="true"><span class="ord"></span><span class="cerca-nome">-</span></li>') + "</ol>";
     }
     return '<article class="frente" data-frente="' + n + '"><header>' +
       (foto ? "" : '<span class="arrastar" draggable="true" data-arrastar="' + n + '" title="Arraste para mudar o quadro de lugar" aria-hidden="true">⠿</span>') +
