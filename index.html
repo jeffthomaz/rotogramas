@@ -75,6 +75,18 @@ li.minimo .placa{box-shadow:0 0 0 3px rgba(200,38,43,.18)}
 .abas .aba-ic{display:inline-grid;place-items:center;width:2.05rem;height:2.05rem;border-radius:50%;background:rgba(15,74,42,.1);font-size:1.1rem}
 .abas button[aria-selected=true] .aba-ic{background:#fff}
 @media (min-width:1300px){.frentes.frentes4{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.escolha .b-mapa{display:grid;place-items:center;color:#fff;background:var(--verde);border-color:var(--verde);padding:0 .65rem}
+.escolha .b-mapa:hover{filter:brightness(1.15)}
+dialog.dlg{width:min(96vw,1100px);max-height:92vh;padding:0;border:0;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden}
+dialog.dlg::backdrop{background:rgba(10,42,25,.55)}
+.dlg header{display:flex;align-items:center;gap:1rem;padding:.9rem 1.1rem;background:#0A2A19;color:#fff;border-bottom:4px solid var(--maq)}
+.dlg header h2{font-size:1.15rem;font-weight:800}
+.dlg header p{margin:.1rem 0 0;font-size:.82rem;color:#BFD3C6}
+.dlg header button{margin-left:auto;font:inherit;font-weight:700;color:#fff;background:transparent;border:1px solid rgba(255,255,255,.6);border-radius:8px;padding:.35rem .8rem;cursor:pointer}
+#mapa{height:min(70vh,620px);background:#1d2a22}
+.dlg .nota{margin:0;padding:.6rem 1.1rem;font-size:.85rem;color:var(--muted);background:#F6F8F4}
+.pino{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;color:#fff;font:800 15px/1 var(--display);border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.45)}
+.rot-tip{font:700 13px var(--text);color:#16251E;background:#fff;border:0;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,.35);padding:4px 8px}
 .acoes{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .7rem;margin-bottom:1rem}
 .acoes button{font:inherit;font-weight:700;font-size:.92rem;color:#fff;background:var(--verde);border:0;border-radius:999px;padding:.55rem 1.1rem;cursor:pointer}
 .acoes button:disabled{opacity:.6;cursor:progress}
@@ -108,8 +120,13 @@ li.minimo .placa{box-shadow:0 0 0 3px rgba(200,38,43,.18)}
     </form>
   </section>
 </main>
+<dialog class="dlg" id="dlg-mapa" aria-labelledby="dlg-titulo">
+  <header><div><h2 id="dlg-titulo"></h2><p>Ponto inicial (usina) e ponto final (fazenda)</p></div><button type="button" data-fechar-mapa>Fechar</button></header>
+  <div id="mapa"></div>
+  <p class="nota" id="dlg-nota" aria-live="polite"></p>
+</dialog>
 <p class="rodape gut">Desenvolvido por Jefferson Thomaz</p>
-<script src="html-to-image.min.js?v=202612110915"></script>
-<script src="dados.js?v=202612110915"></script>
-<script src="app.js?v=202612110915"></script>
+<script src="html-to-image.min.js?v=202612110930"></script>
+<script src="dados.js?v=202612110930"></script>
+<script src="app.js?v=202612110930"></script>
 </body></html>

@@ -6,6 +6,7 @@ Os dados ficam só no repositório privado; aqui vai só o pacote AES-GCM. Cada 
 do pacote embrulhada com a senha dele (PBKDF2-SHA256, a mesma senha do painel de frotas).
 """
 import base64, hashlib, json, os, re, sys, unicodedata
+import gzip
 import openpyxl
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
@@ -48,7 +49,8 @@ def main(cad, priv, saida):
         p = l.rstrip("\n").split("\t")
         if len(p) >= 3 and p[0].strip().isdigit():
             nome, carga = limpa_nome(p[1])
-            cercas[p[0].strip()] = {"n": int(p[0]), "nome": nome, "orig": " ".join(p[1].split()), "lim": int(p[2]), "carga": carga}
+            # 11/12/2026: só Vazio ou Carregado; cerca sem "vazio" no nome vale para o caminhão carregado.
+            cercas[p[0].strip()] = {"n": int(p[0]), "nome": nome, "orig": " ".join(p[1].split()), "lim": int(p[2]), "carga": "Vazio" if carga == "Vazio" else "Carregado"}
     faz = []
     for l in list(open(os.path.join(priv, "fazendas.tsv"), encoding="utf-8"))[1:]:
         p = l.rstrip("\n").split("\t")
@@ -60,7 +62,27 @@ def main(cad, priv, saida):
             sys.exit("Fazenda %s cita cercas que não existem: %s" % (p[0], fora))
         faz.append({"cod": p[0].strip(), "nome": " ".join(p[1].split()), "rota": rota})
     # Abas (11/12/2026): CTT (colheita) e Fertirrigação, cada uma com as suas frentes; a lista de fazendas e trajetos é a mesma.
-    D = {"cercas": cercas, "fazendas": faz, "abas": [
+    # Mapa (11/12/2026): início no Pátio Externo da usina (mediana dos alertas "PÁTIO EXTERNO1"); fim no centro da fazenda,
+    # com o contorno dos talhões da Solinftec (base privada talhoes.json.gz, anéis em delta de 1e-5 grau).
+    geo = {}
+    arq_t = os.path.join(priv, "..", "base", "talhoes.json.gz")
+    if os.path.exists(arq_t):
+        por = {}
+        for t in json.load(gzip.open(arq_t, "rt", encoding="utf-8"))["t"]:
+            por.setdefault(t[1], []).append(t)
+        for f in faz:
+            ts = por.get(f["cod"].split(".")[0])
+            if not f["rota"] or not ts:
+                continue
+            sx = sy = sa = 0.0
+            for t in ts:
+                a = t[5]; x, y, n_ = a[0], a[1], 1; mx, my = x, y
+                for i in range(2, len(a), 2):
+                    x += a[i]; y += a[i + 1]; mx += x; my += y; n_ += 1
+                w = max(float(t[4] or 0), 0.01)
+                sx += mx / n_ * w; sy += my / n_ * w; sa += w
+            geo[f["cod"]] = {"c": [round(sy / sa / 1e5, 5), round(sx / sa / 1e5, 5)], "r": [t[5] for t in ts]}
+    D = {"cercas": cercas, "fazendas": faz, "geo": geo, "inicio": {"nome": "Usina · Pátio Externo", "c": [-18.7507, -48.61409]}, "abas": [
         {"id": "ctt", "nome": "CTT", "titulo": "frentes de colheita", "frentes": [1, 2, 3, 4, 5, 11, 13, 34, 37]},
         {"id": "fert", "nome": "Fertirrigação", "titulo": "frentes de fertirrigação", "frentes": [3, 4, 5, 6]}]}
 

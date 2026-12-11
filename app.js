@@ -69,8 +69,7 @@
       corpo = '<ol class="rota" aria-label="Cercas no trajeto, saindo da usina">' + f.rota.map(function (c, i) {
         var C = D.cercas[c];
         return '<li class="' + (C.lim === menor ? "minimo" : "") + '" title="' + esc(C.orig) + '"><span class="ord">' + (i + 1) + "</span>" +
-          '<div><div class="cerca-nome">' + esc(C.nome) + '</div><div class="cerca-meta"><span class="tag n">Cerca ' + C.n + "</span>" +
-          (C.carga ? '<span class="tag ' + C.carga + '">' + C.carga + "</span>" : "") + "</div></div>" +
+          '<div><div class="cerca-nome">' + esc(C.nome) + '</div><div class="cerca-meta"><span class="tag ' + C.carga + '">' + C.carga + "</span></div></div>" +
           '<span class="placa' + (C.lim >= 100 ? " alto" : "") + '" aria-label="Limite ' + C.lim + ' km/h">' + C.lim + "</span></li>";
       }).join("") + "</ol>";
     }
@@ -78,6 +77,7 @@
       (foto ? '<div class="escolha"><span class="faz-foto">' + esc(rotulo(f)) + "</span></div>" :
       '<div class="escolha"><label for="faz-' + n + '">Fazenda da frente</label><div class="linha">' +
       '<input id="faz-' + n + '" list="lista-fazendas" placeholder="Código ou nome da fazenda" value="' + (f ? esc(rotulo(f)) : "") + '" data-faz="' + n + '" autocomplete="off">' +
+      (f && ABA === "ctt" && D.geo && D.geo[f.cod] ? '<button type="button" class="b-mapa" data-mapa="' + esc(f.cod) + '" title="Ver no mapa o ponto inicial e o final" aria-label="Ver no mapa a ' + esc(f.nome) + '"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></button>' : "") +
       (f ? '<button type="button" data-limpar="' + n + '">Limpar</button>' : "") + "</div>" +
       '<p class="aviso-escolha" id="av-' + n + '" role="alert"></p></div>') + corpo + "</article>";
   }
@@ -91,7 +91,7 @@
       '<div class="acoes">' + (podeCopiar ? '<button type="button" data-foto="copiar">📋 Copiar imagem</button>' : "") +
       '<button type="button" data-foto="baixar">⬇ Baixar imagem</button><span class="acoes-nota" id="foto-nota" aria-live="polite">A imagem leva só as frentes com cercas no trajeto.</span></div>' +
       '<div class="intro"><p>Escolha a fazenda de cada frente. A lista mostra as cercas na ordem do trajeto, saindo da usina, com o limite de velocidade de cada uma. O menor limite do trajeto fica destacado.</p>' +
-      '<div class="legenda"><span><span class="tag Carregado">Carregado</span> limite para o caminhão carregado</span><span><span class="tag Vazio">Vazio</span> limite para o caminhão vazio</span><span><span class="tag Alerta">Alerta</span> ponto de alerta</span></div></div>' +
+      '<div class="legenda"><span><span class="tag Carregado">Carregado</span> limite para o caminhão carregado (vale para toda cerca sem limite de vazio)</span><span><span class="tag Vazio">Vazio</span> limite para o caminhão vazio</span></div></div>' +
       '<datalist id="lista-fazendas">' + D.fazendas.map(function (f) { return '<option value="' + esc(rotulo(f)) + '">' + (f.rota.length ? f.rota.length + " cercas" : "sem cercas") + "</option>"; }).join("") + "</datalist>" +
       '<div class="frentes' + (A.frentes.length === 4 ? " frentes4" : "") + '">' + A.frentes.map(function (n) { return quadro(n, E[n]); }).join("") + "</div>";
   }
@@ -127,7 +127,7 @@
     box.className = "foto"; box.style.width = w + "px";
     box.innerHTML = '<div class="foto-cab"><img src="logo-branco.png" alt=""><div><h2>ROTOGRAMAS MONITORAMENTO COMPORTAMENTAL · ' + esc(A.nome.toUpperCase()) + "</h2><p>Cercas de velocidade no trajeto das " + esc(A.titulo) + " · " + hoje() + "</p></div></div>" +
       '<div class="frentes" style="grid-template-columns:repeat(' + col + ',1fr)">' + ativas.map(function (n) { return quadro(n, E[n], true); }).join("") + "</div>" +
-      '<div class="legenda foto-leg"><span><span class="tag Carregado">Carregado</span> caminhão carregado</span><span><span class="tag Vazio">Vazio</span> caminhão vazio</span><span><span class="tag Alerta">Alerta</span> ponto de alerta</span><span>Ordem do trajeto saindo da usina</span></div>';
+      '<div class="legenda foto-leg"><span><span class="tag Carregado">Carregado</span> caminhão carregado</span><span><span class="tag Vazio">Vazio</span> caminhão vazio</span><span>Ordem do trajeto saindo da usina</span></div>';
     document.body.appendChild(box);
     try {
       await new Promise(function (r) { var im = box.querySelector("img"); if (im.complete) r(); else { im.onload = im.onerror = r; } });
@@ -153,7 +153,46 @@
     }
     b.disabled = false; b.textContent = t0;
   }
+  // ---------- mapa (popup, só CTT): ponto inicial (usina) e final (fazenda, com o contorno dos talhões) ----------
+  var leafletP = null, mapaL = null;
+  function carregarLeaflet() {
+    if (window.L) return Promise.resolve();
+    if (leafletP) return leafletP;
+    leafletP = new Promise(function (ok, erro) {
+      var css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(css);
+      var js = document.createElement("script"); js.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; js.onload = ok; js.onerror = function () { leafletP = null; erro(); }; document.head.appendChild(js);
+    });
+    return leafletP;
+  }
+  function aneis(a) { var x = a[0], y = a[1], r = [[y / 1e5, x / 1e5]]; for (var i = 2; i < a.length; i += 2) { x += a[i]; y += a[i + 1]; r.push([y / 1e5, x / 1e5]); } return r; }
+  function abrirMapa(cod) {
+    var f = D.fazendas.filter(function (x) { return x.cod === cod; })[0], G = D.geo[cod], I = D.inicio, dlg = $("dlg-mapa");
+    $("dlg-titulo").textContent = f.cod + " · " + f.nome;
+    $("dlg-nota").textContent = "Carregando o mapa…";
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+    carregarLeaflet().then(function () {
+      if (mapaL) { mapaL.remove(); mapaL = null; }
+      var L = window.L;
+      mapaL = L.map("mapa", { zoomControl: true });
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 18, attribution: "Imagens © Esri" }).addTo(mapaL);
+      var cont = L.featureGroup(G.r.map(function (a) { return L.polygon(aneis(a), { color: "#E9A800", weight: 1.5, fillColor: "#E9A800", fillOpacity: .18 }); })).addTo(mapaL);
+      L.polyline([I.c, G.c], { color: "#fff", weight: 2, dashArray: "6 6", opacity: .9 }).addTo(mapaL);
+      var pino = function (cor, txt) { return L.divIcon({ className: "", html: '<span class="pino" style="background:' + cor + '">' + txt + "</span>", iconSize: [34, 34], iconAnchor: [17, 17] }); };
+      L.marker(I.c, { icon: pino("#0F4A2A", "I"), title: "Ponto inicial" }).addTo(mapaL).bindTooltip("Início · " + I.nome, { permanent: true, direction: "right", offset: [14, 0], className: "rot-tip" });
+      L.marker(G.c, { icon: pino("#C8262B", "F"), title: "Ponto final" }).addTo(mapaL).bindTooltip("Fim · " + f.nome, { permanent: true, direction: "right", offset: [14, 0], className: "rot-tip" });
+      mapaL.fitBounds(cont.getBounds().extend(I.c), { padding: [50, 50] });
+      setTimeout(function () { if (mapaL) mapaL.invalidateSize(); }, 50);
+      var km = mapaL.distance(I.c, G.c) / 1000;
+      $("dlg-nota").textContent = "Distância em linha reta: " + km.toFixed(1).replace(".", ",") + " km. A linha tracejada só liga os dois pontos; não é o caminho da estrada.";
+    }, function () { $("dlg-nota").textContent = "Não foi possível carregar o mapa. Verifique a internet e tente de novo."; });
+  }
+  document.addEventListener("click", function (e) {
+    var d = $("dlg-mapa");
+    if (e.target.closest("[data-fechar-mapa]") || e.target === d) { if (d.close) d.close(); else d.removeAttribute("open"); }
+  });
   conteudo.addEventListener("click", function (e) {
+    var bm = e.target.closest("button[data-mapa]");
+    if (bm) { abrirMapa(bm.getAttribute("data-mapa")); return; }
     var ba = e.target.closest("button[data-aba]");
     if (ba) { ABA = ba.getAttribute("data-aba"); try { localStorage.setItem("rotogramas-aba", ABA); } catch (x) {} desenhar(); var nb = conteudo.querySelector('[data-aba="' + ABA + '"]'); if (nb) nb.focus(); return; }
     var bf = e.target.closest("button[data-foto]");
