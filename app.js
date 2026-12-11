@@ -1,0 +1,126 @@
+// Rotogramas: login (mesma senha do painel de frotas) e quadros das frentes de colheita.
+// Os dados vêm criptografados em dados.js (ver ferramentas/gerar.py); nada sai do navegador.
+(function () {
+  "use strict";
+  var R = window.ROTO, enc = new TextEncoder(), dec = new TextDecoder();
+  var SESSAO = "rotogramas-sessao", ESCOLHAS = "rotogramas-frentes";
+  var $ = function (id) { return document.getElementById(id); };
+  var conteudo = $("conteudo"), D = null;
+
+  function bin(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+  function b64(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))); }
+  function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return (b < 16 ? "0" : "") + b.toString(16); }).join(""); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function abrir(k, blob, aad) { return crypto.subtle.decrypt({ name: "AES-GCM", iv: bin(blob.iv), additionalData: enc.encode(aad) }, k, bin(blob.ct)); }
+  function aes(raw) { return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]); }
+  function guardar(chave, v) { try { if (v == null) sessionStorage.removeItem(chave); else sessionStorage.setItem(chave, JSON.stringify(v)); } catch (e) {} }
+  function ler(chave) { try { return JSON.parse(sessionStorage.getItem(chave) || "null"); } catch (e) { return null; } }
+  // As fazendas escolhidas ficam neste navegador (localStorage), para valerem de um dia para o outro.
+  function escolhas() { try { return JSON.parse(localStorage.getItem(ESCOLHAS) || "{}") || {}; } catch (e) { return {}; } }
+  function salvarEscolhas(o) { try { localStorage.setItem(ESCOLHAS, JSON.stringify(o)); } catch (e) {} }
+
+  function entrar(raw, nome) {
+    return aes(raw).then(function (k) { return abrir(k, R.dados, "rotogramas"); }).then(function (b) {
+      D = JSON.parse(dec.decode(b));
+      guardar(SESSAO, { k: b64(raw), n: nome });
+      $("quem-nome").textContent = nome; $("quem").hidden = false;
+      desenhar();
+    });
+  }
+
+  // ---------- quadros ----------
+  function rotulo(f) { return f.cod + " · " + f.nome; }
+  function porRotulo(txt) {
+    txt = (txt || "").trim().toUpperCase();
+    if (!txt) return null;
+    var cod = txt.split(/[\s·-]+/)[0];
+    for (var i = 0; i < D.fazendas.length; i++) {
+      var f = D.fazendas[i];
+      if (rotulo(f).toUpperCase() === txt || f.cod === cod) return f;
+    }
+    return null;
+  }
+  function quadro(n, esc_) {
+    var f = esc_ ? D.fazendas.filter(function (x) { return x.cod === esc_; })[0] : null;
+    var corpo, resumo;
+    if (!f) {
+      resumo = "Nenhuma fazenda escolhida";
+      corpo = '<p class="vazio-frente">Escolha a fazenda onde a frente está para ver as cercas de velocidade do trajeto.</p>';
+    } else if (!f.rota.length) {
+      resumo = esc(f.nome);
+      corpo = '<p class="vazio-frente">Nenhuma cerca de velocidade cadastrada no trajeto da ' + esc(f.nome) + " (" + esc(f.cod) + ").</p>";
+    } else {
+      var lims = f.rota.map(function (c) { return D.cercas[c].lim; }), menor = Math.min.apply(null, lims);
+      resumo = esc(f.nome) + " · " + f.rota.length + (f.rota.length === 1 ? " cerca" : " cercas") + " · menor limite " + menor + " km/h";
+      corpo = '<ol class="rota" aria-label="Cercas no trajeto, saindo da usina">' + f.rota.map(function (c, i) {
+        var C = D.cercas[c];
+        return '<li class="' + (C.lim === menor ? "minimo" : "") + '" title="' + esc(C.orig) + '"><span class="ord">' + (i + 1) + "</span>" +
+          '<div><div class="cerca-nome">' + esc(C.nome) + '</div><div class="cerca-meta"><span class="tag n">Cerca ' + C.n + "</span>" +
+          (C.carga ? '<span class="tag ' + C.carga + '">' + C.carga + "</span>" : "") + "</div></div>" +
+          '<span class="placa' + (C.lim >= 100 ? " alto" : "") + '" aria-label="Limite ' + C.lim + ' km/h">' + C.lim + "</span></li>";
+      }).join("") + "</ol>";
+    }
+    return '<article class="frente" data-frente="' + n + '"><header><span class="num">' + n + "</span><div><h2>FRENTE " + n + '</h2><p class="resumo">' + resumo + "</p></div></header>" +
+      '<div class="escolha"><label for="faz-' + n + '">Fazenda da frente</label><div class="linha">' +
+      '<input id="faz-' + n + '" list="lista-fazendas" placeholder="Código ou nome da fazenda" value="' + (f ? esc(rotulo(f)) : "") + '" data-faz="' + n + '" autocomplete="off">' +
+      (f ? '<button type="button" data-limpar="' + n + '">Limpar</button>' : "") + "</div>" +
+      '<p class="aviso-escolha" id="av-' + n + '" role="alert"></p></div>' + corpo + "</article>";
+  }
+  function desenhar() {
+    var E = escolhas();
+    conteudo.innerHTML =
+      '<div class="intro"><p>Escolha a fazenda de cada frente. A lista mostra as cercas na ordem do trajeto, saindo da usina, com o limite de velocidade de cada uma. O menor limite do trajeto fica destacado.</p>' +
+      '<div class="legenda"><span><span class="tag Carregado">Carregado</span> limite para o caminhão carregado</span><span><span class="tag Vazio">Vazio</span> limite para o caminhão vazio</span><span><span class="tag Alerta">Alerta</span> ponto de alerta</span></div></div>' +
+      '<datalist id="lista-fazendas">' + D.fazendas.map(function (f) { return '<option value="' + esc(rotulo(f)) + '">' + (f.rota.length ? f.rota.length + " cercas" : "sem cercas") + "</option>"; }).join("") + "</datalist>" +
+      '<div class="frentes">' + D.frentes.map(function (n) { return quadro(n, E[n]); }).join("") + "</div>";
+  }
+  function trocar(n, cod) {
+    var E = escolhas();
+    if (cod) E[n] = cod; else delete E[n];
+    salvarEscolhas(E);
+    // O "change" pode vir de novo no blur do campo que acabou de ser trocado: desenha só se o quadro ainda está na página.
+    var el = conteudo.querySelector('[data-frente="' + n + '"]');
+    if (!el || !el.isConnected) return;
+    var t = document.createElement("div"); t.innerHTML = quadro(n, cod);
+    try { el.replaceWith(t.firstChild); } catch (e) {}
+  }
+  conteudo.addEventListener("change", function (e) {
+    var inp = e.target.closest("input[data-faz]");
+    if (!inp) return;
+    var n = inp.getAttribute("data-faz"), f = porRotulo(inp.value);
+    if (f && escolhas()[n] === f.cod && inp.value === rotulo(f)) return;
+    if (!inp.value.trim()) { trocar(n, null); return; }
+    if (!f) { $("av-" + n).textContent = "Fazenda não encontrada. Digite o código ou escolha da lista."; return; }
+    trocar(n, f.cod);
+    var novo = $("faz-" + n); if (novo) novo.focus();
+  });
+  conteudo.addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-limpar]");
+    if (b) { var n = b.getAttribute("data-limpar"); trocar(n, null); var i = $("faz-" + n); if (i) i.focus(); }
+  });
+
+  // ---------- login ----------
+  $("sair").addEventListener("click", function () { guardar(SESSAO, null); location.reload(); });
+  var s = ler(SESSAO);
+  if (s && s.k) entrar(bin(s.k), s.n).catch(function () { guardar(SESSAO, null); });
+  var form = $("login");
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var usuario = form.usuario.value, senha = form.senha.value, erro = $("login-erro"), botao = form.querySelector("button"), u, uid;
+    if (!usuario.trim() || !senha) { erro.textContent = "Preencha usuário e senha."; return; }
+    erro.textContent = ""; botao.disabled = true; botao.textContent = "Verificando…";
+    crypto.subtle.digest("SHA-256", enc.encode("rotogramas:" + usuario.normalize("NFC").trim().toLowerCase())).then(function (h) {
+      uid = hex(h); u = R.usuarios[uid];
+      if (!u) throw new Error("x");
+      return crypto.subtle.importKey("raw", enc.encode(senha.normalize("NFC").trim()), "PBKDF2", false, ["deriveKey"]);
+    }).then(function (base) {
+      return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: bin(u.sal), iterations: R.iter }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    }).then(function (kek) { return abrir(kek, u, "chave:" + uid); }).then(function (raw) {
+      return entrar(new Uint8Array(raw), usuario.trim());
+    }).catch(function () {
+      erro.textContent = "Usuário ou senha incorretos, ou usuário sem acesso a este painel.";
+      form.senha.value = ""; form.senha.focus();
+      botao.disabled = false; botao.textContent = "Entrar";
+    });
+  });
+})();

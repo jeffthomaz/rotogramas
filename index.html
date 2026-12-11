@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>ROTOGRAMAS MONITORAMENTO COMPORTAMENTAL</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --bg:#EDF0EA;--ink:#16251E;--muted:#5A6A61;--line:#CBD3CB;--soft:#E2E7E0;--card:#fff;
+  --maq:#E9A800;--maq-ink:#16251E;--folha:#3E9B34;--verde:#0F4A2A;
+  --placa:#C8262B;--carregado:#8C5A1E;--vazio:#2F6FB3;--alerta:#C2410C;
+  --display:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;--text:'Public Sans','Segoe UI',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--text);font-size:16px;line-height:1.45}
+h1,h2,h3{font-family:var(--display);letter-spacing:-.02em;margin:0}
+.gut{padding-inline:clamp(1rem,3vw,1.75rem)}
+.band{background:linear-gradient(90deg,#0A2A19 0%,rgba(10,42,25,.88) 45%,rgba(10,42,25,.55) 100%),url(fundo.jpg) right center/cover #0A2A19;color:#fff;border-bottom:4px solid var(--maq)}
+.band-in{max-width:1600px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:1rem 1.75rem;padding-block:1.5rem}
+.band img{height:44px;width:auto}
+.band h1{font-weight:800;font-size:clamp(1.35rem,2.6vw,2rem);line-height:1.1}
+.band p{margin:.35rem 0 0;color:#BFD3C6;font-size:.92rem}
+.band .quem{margin-left:auto;display:flex;align-items:center;gap:.8rem;font-size:.9rem}
+.band .quem[hidden]{display:none}
+.band button{font:inherit;font-weight:600;color:#fff;background:transparent;border:1px solid rgba(255,255,255,.6);border-radius:8px;padding:.4rem .9rem;cursor:pointer}
+main{max-width:1600px;margin:0 auto;padding-block:1.5rem 3rem}
+.tela-login{display:grid;place-items:center;min-height:60vh}
+.login{width:min(100%,24rem);background:var(--card);border:1px solid var(--line);border-top:6px solid var(--maq);border-radius:12px;padding:1.5rem 1.4rem;display:grid;gap:.9rem;box-shadow:0 2px 10px rgba(10,42,25,.12)}
+.login h2{font-weight:800;font-size:1.5rem}
+.login .sub{margin:-.5rem 0 .2rem;color:var(--muted);font-size:.88rem}
+.login label{display:grid;gap:.3rem;font-size:.82rem;font-weight:600;color:var(--muted)}
+.login input{font:inherit;font-size:1rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:.6rem .75rem}
+.login input:focus-visible,.frente input:focus-visible,button:focus-visible{outline:3px solid var(--maq);outline-offset:1px}
+.login button{font:inherit;font-weight:700;font-size:1rem;color:var(--maq-ink);background:var(--maq);border:0;border-radius:6px;padding:.7rem;cursor:pointer}
+.login button:disabled{opacity:.6;cursor:progress}
+.erro{color:#B42318;font-size:.88rem;min-height:1.2em;margin:0}
+.intro{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.5rem 1.5rem;margin-bottom:1.1rem}
+.intro p{margin:0;color:var(--muted);max-width:70ch}
+.legenda{display:flex;flex-wrap:wrap;gap:.4rem .9rem;font-size:.82rem;color:var(--muted)}
+.legenda span{display:inline-flex;align-items:center;gap:.35rem}
+.frentes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,24rem),1fr));gap:1rem;align-items:start}
+.frente{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 3px rgba(10,42,25,.08);overflow:hidden}
+.frente>header{display:flex;align-items:center;gap:.7rem;padding:.9rem 1rem .75rem;border-bottom:1px solid var(--soft)}
+.frente .num{display:grid;place-items:center;min-width:2.6rem;height:2.6rem;padding:0 .4rem;border-radius:10px;background:var(--verde);color:#fff;font-family:var(--display);font-weight:800;font-size:1.25rem}
+.frente h2{font-size:1.15rem;font-weight:800}
+.frente .resumo{margin:.1rem 0 0;font-size:.82rem;color:var(--muted)}
+.escolha{padding:.8rem 1rem;display:grid;gap:.35rem;background:#F6F8F4}
+.escolha label{font-size:.78rem;font-weight:700;color:var(--muted)}
+.escolha .linha{display:flex;gap:.4rem}
+.escolha input{flex:1;min-width:0;font:inherit;font-size:.95rem;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;padding:.55rem .7rem}
+.escolha button{font:inherit;font-size:.85rem;font-weight:600;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:8px;padding:0 .7rem;cursor:pointer}
+.aviso-escolha{font-size:.8rem;color:#B42318;margin:0}
+.vazio-frente{padding:1.1rem 1rem 1.3rem;color:var(--muted);font-size:.9rem;margin:0}
+ol.rota{list-style:none;margin:0;padding:.6rem 1rem 1rem;display:grid;gap:0}
+ol.rota li{display:grid;grid-template-columns:1.9rem 1fr auto;gap:.65rem;align-items:center;padding:.45rem 0;position:relative}
+ol.rota li::before{content:"";position:absolute;left:.94rem;top:0;bottom:0;width:2px;background:var(--soft);z-index:0}
+ol.rota li:first-child::before{top:50%}
+ol.rota li:last-child::before{bottom:50%}
+.ord{position:relative;z-index:1;display:grid;place-items:center;width:1.9rem;height:1.9rem;border-radius:50%;background:#fff;border:2px solid var(--line);font-size:.78rem;font-weight:700;color:var(--muted)}
+.cerca-nome{font-weight:600;font-size:.92rem;line-height:1.25}
+.cerca-meta{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.2rem;font-size:.72rem}
+.tag{display:inline-block;padding:.08rem .45rem;border-radius:999px;font-weight:700;border:1px solid currentColor}
+.tag.n{color:var(--muted);border-color:var(--line)}
+.tag.Carregado{color:var(--carregado)}
+.tag.Vazio{color:var(--vazio)}
+.tag.Alerta{color:var(--alerta)}
+.placa{display:grid;place-items:center;width:2.7rem;height:2.7rem;border-radius:50%;background:#fff;border:5px solid var(--placa);font-family:var(--display);font-weight:800;font-size:1rem;line-height:1;color:#111}
+.placa.alto{width:2.7rem;font-size:.95rem}
+li.minimo .placa{box-shadow:0 0 0 3px rgba(200,38,43,.18)}
+.rodape{margin-top:2rem;font-size:.8rem;color:var(--muted);text-align:center}
+@media (prefers-reduced-motion:no-preference){.frente{transition:box-shadow .15s}.frente:hover{box-shadow:0 3px 10px rgba(10,42,25,.12)}}
+</style>
+</head><body>
+<header class="band"><div class="band-in gut">
+  <img src="logo-branco.png" alt="Bioenergética Aroeira">
+  <div><h1>ROTOGRAMAS MONITORAMENTO COMPORTAMENTAL</h1><p>Cercas de velocidade no trajeto de cada frente de colheita</p></div>
+  <div class="quem" id="quem" hidden><span id="quem-nome"></span><button type="button" id="sair">Sair</button></div>
+</div></header>
+<main class="gut" id="conteudo">
+  <section class="tela-login" id="tela-login">
+    <form class="login" id="login" autocomplete="on">
+      <h2>Entrar</h2>
+      <p class="sub">Use o mesmo usuário e senha do painel de monitoramento.</p>
+      <label>Usuário<input name="usuario" autocomplete="username" required></label>
+      <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
+      <p class="erro" id="login-erro" role="alert"></p>
+      <button type="submit">Entrar</button>
+    </form>
+  </section>
+</main>
+<p class="rodape gut">Desenvolvido por Jefferson Thomaz</p>
+<script src="dados.js?v=202612110900"></script>
+<script src="app.js?v=202612110900"></script>
+</body></html>
