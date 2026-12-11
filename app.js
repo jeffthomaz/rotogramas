@@ -173,7 +173,9 @@
     document.body.appendChild(box);
     try {
       await new Promise(function (r) { var im = box.querySelector("img"); if (im.complete) r(); else { im.onload = im.onerror = r; } });
-      return await window.htmlToImage.toBlob(box, { pixelRatio: 2, backgroundColor: "#EDF0EA", style: { position: "static", left: "0", top: "0", margin: "0" } });
+      // Resolução máxima (11/12/2026): 4x, limitada para o lado maior não passar de 16.000 px (limite do canvas do navegador).
+      var r = box.getBoundingClientRect(), escala = Math.max(1, Math.min(4, Math.floor(16000 / Math.max(r.width, r.height, 1))));
+      return await window.htmlToImage.toBlob(box, { pixelRatio: escala, backgroundColor: "#EDF0EA", style: { position: "static", left: "0", top: "0", margin: "0" } });
     } finally { box.remove(); }
   }
   async function foto(acao, b) {
