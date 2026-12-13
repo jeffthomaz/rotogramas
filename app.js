@@ -218,9 +218,27 @@
     $("dlg-titulo").textContent = f.cod + " · " + f.nome + (carr ? " · carregamento " + carr : "");
     $("dlg-sub").textContent = carr == null ? "Ponto inicial (usina) e ponto final (fazenda)" : "Do ponto de carregamento até a fazenda";
     $("dlg-nota").textContent = "Carregando o mapa…";
+    var gm = $("dlg-gmaps"); gm.hidden = true;
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+    gm.href = linkMaps(f, G, I, cod, carr); gm.hidden = false;
     carregarLeaflet().then(function () { try { if (carr == null) desenharMapa(f, G, I, cod); else desenharMapaFert(f, G, cod, carr); } catch (err) { console.error(err); $("dlg-nota").textContent = "Erro ao desenhar o mapa: " + (err && err.message || err); } },
       function () { $("dlg-nota").textContent = "Não foi possível carregar o mapa. Verifique a internet e tente de novo."; });
+  }
+  // Google Maps (13/12/2026): rota de carro com até 8 pontos de passagem tirados do trajeto real, para o Maps seguir
+  // as mesmas estradas. Sem trajeto, vai só de um ponto ao outro e o Maps escolhe o caminho.
+  function linkMaps(f, G, I, cod, carr) {
+    var TJ = carr == null ? D.trajetos && D.trajetos[cod] : carr && D.trajetosF && D.trajetosF[carr + ":" + cod];
+    var ll = function (p) { return p[0].toFixed(6) + "," + p[1].toFixed(6); }, ini = carr == null ? I.c : null, fim = G.c, meio = [];
+    if (TJ) {
+      var lin = (carr == null ? TJ.vazio || TJ.carregado : TJ.carregado || TJ.vazio) || TJ.linha;
+      lin = lin.slice(); var dist = function (a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+      var ref = carr == null ? I.c : TJ.linha[0];
+      if (dist(lin[lin.length - 1], ref) < dist(lin[0], ref)) lin.reverse();  // usina/carregamento -> fazenda
+      ini = lin[0]; fim = lin[lin.length - 1];
+      for (var k = 1; k <= 8; k++) meio.push(lin[Math.round(k * (lin.length - 1) / 9)]);
+    }
+    return "https://www.google.com/maps/dir/?api=1" + (ini ? "&origin=" + ll(ini) : "") + "&destination=" + ll(fim) +
+      (meio.length ? "&waypoints=" + encodeURIComponent(meio.map(ll).join("|")) : "") + "&travelmode=driving";
   }
   function desenharMapa(f, G, I, cod) {
     {
