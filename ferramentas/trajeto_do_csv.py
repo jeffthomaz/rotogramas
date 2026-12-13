@@ -83,17 +83,26 @@ def main(arq, cod, saida):
         sai = max([j for j in range(ent) if dist(P[j]["c"], usina) < 0.35] or [0])
         # Vai até o fim do arquivo: o arquivo termina no ponto de chegada (ex.: 1037, ponto indicado pelo Jefferson às 08:57).
         ini, fim, sentido = sai, len(P) - 1, "ida"
+    # Carregado e vazio (13/12/2026): na CTT o caminhão vai vazio da usina até a fazenda e volta carregado.
+    lin = lambda a, b: simplificar([x["c"] for x in P[a:b + 1]])
+    first_in = dentro_i[0] if dentro_i else ini
+    us = max([j for j in range(first_in) if dist(P[j]["c"], usina) < 1.5] or [-1])  # o arquivo pode começar já saindo da usina
+    if us < 0 and first_in > 10 and dist(P[0]["c"], usina) < dist(P[first_in]["c"], usina) - 5:
+        us = 0  # começou já na estrada, vindo da usina
+    seg_car = (ini, fim) if sentido == "volta" else None
+    seg_vaz = (us, len(P) - 1 if sentido == "ida" else first_in) if us >= 0 else None
     trecho = P[ini:fim + 1]
     linha = simplificar([x["c"] for x in trecho])
     if sentido == "ida":
         linha = linha[::-1]
     pontos = {}
-    for x in trecho:
+    extra = [x for seg in (seg_car, seg_vaz) if seg for x in P[seg[0]:seg[1] + 1]]
+    for x in trecho + extra:
         if x["p"] and x["p"] != "-":
             pontos.setdefault(x["p"], []).append(x["c"])
     json.dump({"fazenda": cod, "fonte": "%s, %s" % (trecho[0]["veic"], trecho[0]["h"][:10]), "saida": trecho[0]["h"][11:16],
                "chegada": trecho[-1]["h"][11:16], "sentido": sentido, "km": round(sum(dist(linha[i], linha[i + 1]) for i in range(len(linha) - 1)), 1),
-               "linha": linha, "pontos": {k: v[len(v) // 2] for k, v in pontos.items()}},
+               "linha": linha, "carregado": lin(*seg_car) if seg_car else None, "vazio": lin(*seg_vaz) if seg_vaz else None, "pontos": {k: v[len(v) // 2] for k, v in pontos.items()}},
               open(saida, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
     print("%d pontos -> %d na linha, %d pontos de referência, %s km" % (len(trecho), len(linha), len(pontos), round(sum(dist(linha[i], linha[i + 1]) for i in range(len(linha) - 1)), 1)))
 

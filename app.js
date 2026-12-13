@@ -232,8 +232,7 @@
       // Trajeto real (11/12/2026): linha do Histórico Detalhado do vFleets e as cercas nos pontos de referência de mesmo nome.
       var TJ = D.trajetos && D.trajetos[cod], fimC = TJ ? TJ.linha[0] : G.c, limites = L.featureGroup().addTo(mapaL);
       if (TJ) {
-        L.polyline(TJ.linha, { color: "#0A2A19", weight: 8, opacity: .55 }).addTo(mapaL);
-        L.polyline(TJ.linha, { color: "#E9A800", weight: 4, opacity: 1 }).addTo(mapaL);
+        var legenda = linhasCarga(L, TJ, false);
         f.rota.forEach(function (c, i) {
           var pt = TJ.cercas[c], C = D.cercas[c];
           if (!pt) return;
@@ -247,7 +246,7 @@
       L.marker(I.c, { icon: pino("#0F4A2A", "I"), title: "Ponto inicial", zIndexOffset: 1000 }).addTo(mapaL).bindTooltip("Início · " + I.nome, { permanent: true, direction: "right", offset: [14, 0], className: "rot-tip" });
       L.marker(fimC, { icon: pino("#C8262B", "F"), title: "Ponto final", zIndexOffset: 1000 }).addTo(mapaL).bindTooltip("Fim · " + f.nome, { permanent: true, direction: "right", offset: [14, 0], className: "rot-tip" });
       var caixa = cont.getBounds().extend(I.c);
-      if (TJ) caixa.extend(L.latLngBounds(TJ.linha));
+      if (TJ) [TJ.linha, TJ.carregado, TJ.vazio].forEach(function (l) { if (l) caixa.extend(L.latLngBounds(l)); });
       mapaL.fitBounds(caixa, { padding: [50, 50] });
       setTimeout(function () { if (mapaL) mapaL.invalidateSize(); }, 50);
       if (TJ) {
@@ -255,12 +254,21 @@
         var ida = TJ.sentido === "ida";
         $("dlg-nota").textContent = "Trajeto real feito pelo veículo " + TJ.fonte.split(" - ")[0] + " em " + TJ.fonte.split(", ")[1] +
           (ida ? " na ida, vazio (saiu da usina " + TJ.saida + ", chegou à fazenda " + TJ.chegada : " na volta, carregado (saiu da fazenda " + TJ.saida + ", chegou à usina " + TJ.chegada) + ", " + String(TJ.km).replace(".", ",") +
-          " km). " + achadas + " de " + f.rota.length + " cercas localizadas no mapa; rodovia, estrada de terra e perímetro urbano são trechos e não aparecem como ponto. Passe o mouse nas placas para ver o nome.";
+          " km). Linha " + legenda + ". " + achadas + " de " + f.rota.length + " cercas localizadas no mapa; rodovia, estrada de terra e perímetro urbano são trechos e não aparecem como ponto. Passe o mouse nas placas para ver o nome.";
       } else {
         var km = mapaL.distance(I.c, G.c) / 1000;
         $("dlg-nota").textContent = "Distância em linha reta: " + km.toFixed(1).replace(".", ",") + " km. A linha tracejada só liga os dois pontos; ainda não temos o trajeto real desta fazenda.";
       }
     }
+  }
+  // Verde = carregado, azul = vazio. O vazio vai mais largo por baixo: onde os dois usam a mesma estrada, aparece o verde com borda azul.
+  var COR_CAR = "#2E9D4F", COR_VAZ = "#2F6FB3";
+  function linhasCarga(L, TJ, fert) {
+    var car = TJ.carregado, vaz = TJ.vazio;
+    if (!car && !vaz) { if (TJ.sentido === "ida") vaz = TJ.linha; else car = TJ.linha; }
+    if (vaz) { L.polyline(vaz, { color: "#0A2A19", weight: 10, opacity: .45 }).addTo(mapaL); L.polyline(vaz, { color: COR_VAZ, weight: 7, opacity: 1 }).addTo(mapaL); }
+    if (car) { if (!vaz) L.polyline(car, { color: "#0A2A19", weight: 8, opacity: .45 }).addTo(mapaL); L.polyline(car, { color: COR_CAR, weight: vaz ? 3.5 : 5, opacity: 1 }).addTo(mapaL); }
+    return (car ? "verde = carregado" : "") + (car && vaz ? ", " : "") + (vaz ? "azul = vazio" : "") + (car && !vaz ? " (o arquivo não tem a " + (fert ? "volta vazio" : "ida vazio") + ")" : "") + (vaz && !car ? " (o arquivo não tem a " + (fert ? "ida carregado" : "volta carregado") + ")" : "");
   }
   function desenharMapaFert(f, G, cod, carr) {
     if (mapaL) { mapaL.remove(); mapaL = null; }
@@ -271,8 +279,7 @@
     var pino = function (cor, txt) { return L.divIcon({ className: "", html: '<span class="pino" style="background:' + cor + '">' + txt + "</span>", iconSize: [34, 34], iconAnchor: [17, 17] }); };
     var caixa = cont.getBounds(), fimC = G.c;
     if (TJ) {
-      L.polyline(TJ.linha, { color: "#0A2A19", weight: 8, opacity: .55 }).addTo(mapaL);
-      L.polyline(TJ.linha, { color: "#2F6FB3", weight: 4, opacity: 1 }).addTo(mapaL);
+      var legenda = linhasCarga(L, TJ, true);
       Object.keys(TJ.cercas).forEach(function (c) {
         var C = D.cercas[c];
         L.marker(TJ.cercas[c], { icon: L.divIcon({ className: "", html: '<span class="placa-m">' + C.lim + "</span>", iconSize: [30, 30], iconAnchor: [15, 15] }), zIndexOffset: 500 })
@@ -280,13 +287,13 @@
       });
       fimC = TJ.linha[TJ.linha.length - 1];
       L.marker(TJ.linha[0], { icon: pino("#0F4A2A", "I"), zIndexOffset: 1000 }).addTo(mapaL).bindTooltip("Início · carregamento " + carr, { permanent: true, direction: "right", offset: [14, 0], className: "rot-tip" });
-      caixa.extend(L.latLngBounds(TJ.linha));
+      [TJ.linha, TJ.carregado, TJ.vazio].forEach(function (l) { if (l) caixa.extend(L.latLngBounds(l)); });
     }
     L.marker(fimC, { icon: pino("#C8262B", "F"), zIndexOffset: 1000 }).addTo(mapaL).bindTooltip("Fim · " + f.nome, { permanent: true, direction: "right", offset: [14, 0], className: "rot-tip" });
     mapaL.fitBounds(caixa, { padding: [50, 50] });
     setTimeout(function () { if (mapaL) mapaL.invalidateSize(); }, 50);
     $("dlg-nota").textContent = TJ ? "Trajeto real feito pelo veículo " + TJ.fonte.split(" - ")[0] + " em " + TJ.fonte.split(", ")[1] + ", do carregamento " + carr + " até a fazenda (saída " + TJ.saida + ", chegada " + TJ.chegada + ", " + String(TJ.km).replace(".", ",") +
-      " km). " + Object.keys(TJ.cercas).length + " cercas de velocidade no caminho. Passe o mouse nas placas para ver o nome."
+      " km). Linha " + legenda + ". " + Object.keys(TJ.cercas).length + " cercas de velocidade no caminho. Passe o mouse nas placas para ver o nome."
       : !carr ? "Escolha o carregamento da frente para ver o trajeto até a fazenda." : "Ainda não temos o trajeto do carregamento " + carr + " até esta fazenda. Adicione com o botão ➕ Adicionar trajeto.";
   }
   document.addEventListener("click", function (e) {
@@ -384,10 +391,24 @@
       if (ultUs < 0) throw new Error("O arquivo não tem a passagem pela usina (nem na ida, nem na volta).");
       ini = ultUs; fim = P.length - 1; sentido = "ida";
     }
+    // Carregado (verde) e vazio (azul), 13/12/2026: CTT vai vazio da usina à fazenda e volta carregado; na fertirrigação
+    // sai carregado do ponto de carregamento e volta vazio. Guarda os dois trechos quando o arquivo tem os dois.
+    var lin = function (a, b) { return simplificar(P.slice(a, b + 1).map(function (x) { return [+x.c[0].toFixed(6), +x.c[1].toFixed(6)]; }), 0.012); };
+    var trCar = null, trVaz = null, firstIn = dentro[0], lastIn = dentro[dentro.length - 1];
+    if (fert) {
+      trCar = [ini, fim];
+      if (lastIn < P.length - 5) trVaz = [lastIn, P.length - 1];
+    } else {
+      if (sentido === "volta") trCar = [ini, fim];
+      var us = -1; for (i = 0; i < firstIn; i++) if (distKm(P[i].c, USINA) < 1.5) us = i;  // o arquivo pode começar já saindo da usina
+      if (us < 0 && firstIn > 10 && distKm(P[0].c, USINA) < distKm(P[firstIn].c, USINA) - 5) us = 0;  // começou já na estrada, vindo da usina
+      if (us >= 0) trVaz = [us, sentido === "ida" ? P.length - 1 : firstIn];
+    }
     var tr = P.slice(ini, fim + 1), linha = simplificar(tr.map(function (x) { return [+x.c[0].toFixed(6), +x.c[1].toFixed(6)]; }), 0.012);
     if (sentido === "ida") linha = linha.slice().reverse();
     var km = 0; for (i = 0; i < linha.length - 1; i++) km += distKm(linha[i], linha[i + 1]);
-    var pontos = {}; tr.forEach(function (x) { if (x.p && x.p !== "-") (pontos[x.p] = pontos[x.p] || []).push(x.c); });
+    var pontos = {};
+    [[ini, fim], trCar, trVaz].forEach(function (seg) { if (seg) P.slice(seg[0], seg[1] + 1).forEach(function (x) { if (x.p && x.p !== "-") (pontos[x.p] = pontos[x.p] || []).push(x.c); }); });
     var pos = {};
     // CTT: só as cercas da lista da fazenda. Fertirrigação: qualquer cerca do cadastro que esteja no caminho.
     (fert ? Object.keys(D.cercas) : f.rota).forEach(function (c) {
@@ -401,7 +422,8 @@
       });
       if (melhor) pos[c] = melhor.pt;
     });
-    return { linha: linha, fonte: tr[0].veic + ", " + tr[0].h.slice(0, 10), saida: tr[0].h.slice(11, 16), chegada: tr[tr.length - 1].h.slice(11, 16), km: Math.round(km * 10) / 10, sentido: sentido, cercas: pos };
+    return { linha: linha, fonte: tr[0].veic + ", " + tr[0].h.slice(0, 10), saida: tr[0].h.slice(11, 16), chegada: tr[tr.length - 1].h.slice(11, 16), km: Math.round(km * 10) / 10, sentido: sentido, cercas: pos,
+      carregado: trCar ? lin(trCar[0], trCar[1]) : null, vazio: trVaz ? lin(trVaz[0], trVaz[1]) : null };
   }
   // trajetos.json: { "COD": {iv, ct} } (AES-GCM com a chave do painel, AAD "trajeto:COD")
   var EXTRA = {};
