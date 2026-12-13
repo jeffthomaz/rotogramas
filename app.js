@@ -57,10 +57,11 @@
       if (!D.abas) D.abas = [{ id: "ctt", nome: "CTT", titulo: "frentes de colheita", frentes: D.frentes }];
       try { var a0 = localStorage.getItem("rotogramas-aba"); if (D.abas.some(function (a) { return a.id === a0; })) ABA = a0; } catch (e) {}
       TOKEN = token || "";
+      // Token geral do painel (13/12/2026): todo usuário com acesso pode salvar trajetos.
+      var pTk = !TOKEN && R.tk ? abrir(CHAVE, R.tk, "token-rotogramas").then(function (t) { TOKEN = dec.decode(t); }, function () {}) : Promise.resolve();
       guardar(SESSAO, { k: b64(raw), n: nome, t: TOKEN });
       $("quem-nome").textContent = nome; $("quem").hidden = false;
-      desenhar();
-      return carregarExtras().then(desenhar);
+      return pTk.then(function () { guardar(SESSAO, { k: b64(raw), n: nome, t: TOKEN }); desenhar(); return carregarExtras(); }).then(desenhar);
     });
   }
 
@@ -463,8 +464,7 @@
     var fert = ABA === "fert";
     $("add-carr-bloco").hidden = !fert; $("add-carr").value = "";
     $("add-titulo").textContent = fert ? "Adicionar trajeto · Fertirrigação" : "Adicionar trajeto · CTT";
-    $("add-dica").textContent = fert ? "Exporte o histórico a partir do ponto de carregamento até a chegada na fazenda. O arquivo é lido aqui no computador: só o desenho do trajeto é salvo, sem nome de motorista nem CPF."
-      : "Pode ser a volta (fazenda → usina) ou só a ida, terminando no ponto de chegada na fazenda. O arquivo é lido aqui no computador: só o desenho do trajeto é salvo, sem nome de motorista nem CPF.";
+
     $("add-faz").value = ""; $("add-arq").value = ""; $("add-res").innerHTML = ""; $("add-salvar").disabled = true;
     $("add-sem-token").hidden = !!TOKEN;
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
@@ -503,7 +503,7 @@
       b.disabled = true; b.textContent = "Salvando…";
       salvarTrajeto(p.cod, p.T).then(function () {
         if (p.cod.indexOf("fert:") === 0) (D.trajetosF = D.trajetosF || {})[p.cod.slice(5)] = p.T; else (D.trajetos = D.trajetos || {})[p.cod] = p.T;
-        res.insertAdjacentHTML("beforeend", '<p class="add-ok">Trajeto salvo. Já aparece no mapa da fazenda; em outro computador, em 1 ou 2 minutos.</p>');
+        res.insertAdjacentHTML("beforeend", '<p class="add-ok"><b>Rotograma salvo com sucesso, aguarde de 1 a 2 minutos e recarregue a página.</b></p>');
         b.textContent = "Salvar trajeto"; pendente = null; desenhar();
       }).catch(function (err) {
         res.insertAdjacentHTML("beforeend", '<p class="add-erro">Não foi possível salvar: ' + esc(err.status === 401 ? "o token venceu ou foi apagado (401). Avise o responsável pelo painel." : err.status === 403 || err.status === 404 ? "o token não tem permissão de escrita no repositório rotogramas." : (err.message || err)) + "</p>");

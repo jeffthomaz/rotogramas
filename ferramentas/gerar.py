@@ -153,8 +153,14 @@ def main(cad, priv, saida):
     faltam = liberados - {norm(r[iu]).lower() for r in linhas[1:]}
     if faltam:
         print("Aviso: usuários liberados que não estão no cadastros.xlsx:", sorted(faltam))
-    json.dump({"k": b64(K), "sais": sais, "tok": {k: v for k, v in toks.items() if k in U}}, open(arq_ch, "w"))
-    pacote = {"iter": ITER, "usuarios": U, "dados": cifrar(K, json.dumps(D, ensure_ascii=False, separators=(",", ":")).encode(), "rotogramas")}
+    if os.environ.get("ROTO_TOKEN", "").strip():
+        CH["tk"] = cifrar(K, os.environ["ROTO_TOKEN"].strip().encode(), "token-rotogramas")
+    json.dump({"k": b64(K), "sais": sais, "tok": {k: v for k, v in toks.items() if k in U}, "tk": CH.get("tk")}, open(arq_ch, "w"))
+    # 13/12/2026: o token do "Adicionar trajeto" vale para todo usuário com acesso ao painel: vai cifrado com a chave do
+    # pacote ("tk"), e não mais só embrulhado por usuário. Guardado cifrado em chave.json ("tk"); ROTO_TOKEN troca.
+    if os.environ.get("ROTO_TOKEN", "").strip():
+        CH["tk"] = cifrar(K, os.environ["ROTO_TOKEN"].strip().encode(), "token-rotogramas")
+    pacote = {"iter": ITER, "usuarios": U, "tk": CH.get("tk"), "dados": cifrar(K, json.dumps(D, ensure_ascii=False, separators=(",", ":")).encode(), "rotogramas")}
     open(saida, "w", encoding="utf-8").write("window.ROTO=" + json.dumps(pacote, separators=(",", ":")) + ";\n")
     print("%d cercas, %d fazendas (%d com trajeto), %d usuário(s), %d com token -> %s" % (len(cercas), len(faz), sum(1 for f in faz if f["rota"]), len(U), sum(1 for u in U.values() if "t" in u), saida))
 
