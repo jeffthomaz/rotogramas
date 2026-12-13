@@ -110,7 +110,7 @@
       (foto ? '<div class="escolha"><span class="faz-foto">' + esc(rotulo(f)) + "</span>" + blocoCarr + "</div>" :
       '<div class="escolha"><label for="faz-' + n + '">Fazenda da frente</label><div class="linha">' +
       '<input id="faz-' + n + '" list="lista-fazendas" placeholder="Código ou nome da fazenda" value="' + (f ? esc(rotulo(f)) : "") + '" data-faz="' + n + '" autocomplete="off">' +
-      (f && ABA === "ctt" && D.geo && D.geo[f.cod] ? '<button type="button" class="b-mapa" data-mapa="' + esc(f.cod) + '" title="Ver no mapa o ponto inicial e o final" aria-label="Ver no mapa a ' + esc(f.nome) + '"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></button>' : "") +
+      (f && D.geo && D.geo[f.cod] ? '<button type="button" class="b-mapa" data-mapa="' + esc(f.cod) + '" data-n="' + n + '" title="Ver no mapa o ponto inicial e o final" aria-label="Ver no mapa a ' + esc(f.nome) + '"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></button>' : "") +
       (f ? '<button type="button" data-limpar="' + n + '">Limpar</button>' : "") + "</div>" +
       '<p class="aviso-escolha" id="av-' + n + '" role="alert"></p>' + blocoCarr + "</div>") + corpo + "</article>";
   }
@@ -122,7 +122,7 @@
         return '<button type="button" role="tab" data-aba="' + a.id + '" aria-selected="' + (a.id === A.id) + '"><span class="aba-ic" aria-hidden="true">' + (a.id === "fert" ? "💧" : "🌾") + "</span>" + esc(a.nome) + "</button>";
       }).join("") + "</div>" +
       '<div class="acoes">' + (podeCopiar ? '<button type="button" data-foto="copiar">📋 Copiar imagem</button>' : "") +
-      '<button type="button" data-foto="baixar">⬇ Baixar imagem</button>' + (A.id === "ctt" ? '<button type="button" class="b-add" data-adicionar>➕ Adicionar trajeto</button>' : "") + '<span class="acoes-nota" id="foto-nota" aria-live="polite">A imagem leva só as frentes com cercas no trajeto.</span></div>' +
+      '<button type="button" data-foto="baixar">⬇ Baixar imagem</button>' + '<button type="button" class="b-add" data-adicionar>➕ Adicionar trajeto</button>' + '<span class="acoes-nota" id="foto-nota" aria-live="polite">A imagem leva só as frentes com cercas no trajeto.</span></div>' +
       '<div class="intro"><p>Escolha a fazenda de cada frente. A lista mostra as cercas na ordem do trajeto, saindo da usina, com o limite de velocidade de cada uma. O menor limite do trajeto fica destacado.</p>' +
       '<div class="legenda"><span><span class="tag Carregado">Carregado</span> limite para o caminhão carregado (vale para toda cerca sem limite de vazio)</span><span><span class="tag Vazio">Vazio</span> limite para o caminhão vazio</span></div></div>' +
       '<datalist id="lista-fazendas">' + D.fazendas.map(function (f) { return '<option value="' + esc(rotulo(f)) + '">' + (f.rota.length ? f.rota.length + " cercas" : "sem cercas") + "</option>"; }).join("") + "</datalist>" +
@@ -211,12 +211,14 @@
     return leafletP;
   }
   function aneis(a) { var x = a[0], y = a[1], r = [[y / 1e5, x / 1e5]]; for (var i = 2; i < a.length; i += 2) { x += a[i]; y += a[i + 1]; r.push([y / 1e5, x / 1e5]); } return r; }
-  function abrirMapa(cod) {
+  // carr: null na CTT (usina -> fazenda); na Fertirrigação, o ponto de carregamento da frente ("" se não escolhido).
+  function abrirMapa(cod, carr) {
     var f = D.fazendas.filter(function (x) { return x.cod === cod; })[0], G = D.geo[cod], I = D.inicio, dlg = $("dlg-mapa");
-    $("dlg-titulo").textContent = f.cod + " · " + f.nome;
+    $("dlg-titulo").textContent = f.cod + " · " + f.nome + (carr ? " · carregamento " + carr : "");
+    $("dlg-sub").textContent = carr == null ? "Ponto inicial (usina) e ponto final (fazenda)" : "Do ponto de carregamento até a fazenda";
     $("dlg-nota").textContent = "Carregando o mapa…";
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
-    carregarLeaflet().then(function () { try { desenharMapa(f, G, I, cod); } catch (err) { console.error(err); $("dlg-nota").textContent = "Erro ao desenhar o mapa: " + (err && err.message || err); } },
+    carregarLeaflet().then(function () { try { if (carr == null) desenharMapa(f, G, I, cod); else desenharMapaFert(f, G, cod, carr); } catch (err) { console.error(err); $("dlg-nota").textContent = "Erro ao desenhar o mapa: " + (err && err.message || err); } },
       function () { $("dlg-nota").textContent = "Não foi possível carregar o mapa. Verifique a internet e tente de novo."; });
   }
   function desenharMapa(f, G, I, cod) {
@@ -260,6 +262,33 @@
       }
     }
   }
+  function desenharMapaFert(f, G, cod, carr) {
+    if (mapaL) { mapaL.remove(); mapaL = null; }
+    var L = window.L, TJ = carr && D.trajetosF && D.trajetosF[carr + ":" + cod];
+    mapaL = L.map("mapa", { zoomControl: true }).setView(G.c, 12);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 18, attribution: "Imagens © Esri" }).addTo(mapaL);
+    var cont = L.featureGroup(G.r.map(function (a) { return L.polygon(aneis(a), { color: "#E9A800", weight: 1.5, fillColor: "#E9A800", fillOpacity: .18 }); })).addTo(mapaL);
+    var pino = function (cor, txt) { return L.divIcon({ className: "", html: '<span class="pino" style="background:' + cor + '">' + txt + "</span>", iconSize: [34, 34], iconAnchor: [17, 17] }); };
+    var caixa = cont.getBounds(), fimC = G.c;
+    if (TJ) {
+      L.polyline(TJ.linha, { color: "#0A2A19", weight: 8, opacity: .55 }).addTo(mapaL);
+      L.polyline(TJ.linha, { color: "#2F6FB3", weight: 4, opacity: 1 }).addTo(mapaL);
+      Object.keys(TJ.cercas).forEach(function (c) {
+        var C = D.cercas[c];
+        L.marker(TJ.cercas[c], { icon: L.divIcon({ className: "", html: '<span class="placa-m">' + C.lim + "</span>", iconSize: [30, 30], iconAnchor: [15, 15] }), zIndexOffset: 500 })
+          .addTo(mapaL).bindTooltip(C.nome + " · " + C.lim + " km/h (" + C.carga.toLowerCase() + ")", { direction: "top", offset: [0, -14], className: "rot-tip" });
+      });
+      fimC = TJ.linha[TJ.linha.length - 1];
+      L.marker(TJ.linha[0], { icon: pino("#0F4A2A", "I"), zIndexOffset: 1000 }).addTo(mapaL).bindTooltip("Início · carregamento " + carr, { permanent: true, direction: "right", offset: [14, 0], className: "rot-tip" });
+      caixa.extend(L.latLngBounds(TJ.linha));
+    }
+    L.marker(fimC, { icon: pino("#C8262B", "F"), zIndexOffset: 1000 }).addTo(mapaL).bindTooltip("Fim · " + f.nome, { permanent: true, direction: "right", offset: [14, 0], className: "rot-tip" });
+    mapaL.fitBounds(caixa, { padding: [50, 50] });
+    setTimeout(function () { if (mapaL) mapaL.invalidateSize(); }, 50);
+    $("dlg-nota").textContent = TJ ? "Trajeto real feito pelo veículo " + TJ.fonte.split(" - ")[0] + " em " + TJ.fonte.split(", ")[1] + ", do carregamento " + carr + " até a fazenda (saída " + TJ.saida + ", chegada " + TJ.chegada + ", " + String(TJ.km).replace(".", ",") +
+      " km). " + Object.keys(TJ.cercas).length + " cercas de velocidade no caminho. Passe o mouse nas placas para ver o nome."
+      : !carr ? "Escolha o carregamento da frente para ver o trajeto até a fazenda." : "Ainda não temos o trajeto do carregamento " + carr + " até esta fazenda. Adicione com o botão ➕ Adicionar trajeto.";
+  }
   document.addEventListener("click", function (e) {
     var d = $("dlg-mapa");
     if (e.target.closest("[data-fechar-mapa]") || e.target === d) { if (d.close) d.close(); else d.removeAttribute("open"); }
@@ -275,7 +304,7 @@
     }
     if (e.target.closest("button[data-ordem-padrao]")) { salvarOrdem(abaAtual(), null); desenhar(); return; }
     var bm = e.target.closest("button[data-mapa]");
-    if (bm) { abrirMapa(bm.getAttribute("data-mapa")); return; }
+    if (bm) { abrirMapa(bm.getAttribute("data-mapa"), ABA === "fert" ? (escolhas()["c" + bm.getAttribute("data-n")] || "") : null); return; }
     var ba = e.target.closest("button[data-aba]");
     if (ba) { ABA = ba.getAttribute("data-aba"); try { localStorage.setItem("rotogramas-aba", ABA); } catch (x) {} desenhar(); var nb = conteudo.querySelector('[data-aba="' + ABA + '"]'); if (nb) nb.focus(); return; }
     var bf = e.target.closest("button[data-foto]");
@@ -342,13 +371,14 @@
     s = s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\(.*?\)/g, " ").replace(/[^A-Z ]/g, " ");
     return s.split(/\s+/).filter(function (w) { return w && PARAR.indexOf(w) < 0; });
   }
-  function montarTrajeto(f, P) {
+  function montarTrajeto(f, P, fert) {
     var polys = (D.geo[f.cod] ? D.geo[f.cod].r : []).map(aneis);
     if (!polys.length) throw new Error("Não tenho o contorno da " + f.nome + " no shape da Solinftec.");
     var dentro = []; P.forEach(function (x, i) { if (dentroDe(x.c, polys)) dentro.push(i); });
     if (!dentro.length) throw new Error("O veículo deste arquivo não entrou nos talhões da " + f.cod + " · " + f.nome + ". Confira se é o arquivo certo.");
     var ini = dentro[dentro.length - 1], fim = -1, sentido = "volta", i;
-    for (i = ini; i < P.length; i++) if (distKm(P[i].c, USINA) < 0.35) { fim = i; break; }
+    if (fert) { ini = 0; fim = dentro[0] > 0 ? dentro[0] : dentro[dentro.length - 1]; sentido = "carregamento"; }
+    else for (i = ini; i < P.length; i++) if (distKm(P[i].c, USINA) < 0.35) { fim = i; break; }
     if (fim < 0) {
       var ultUs = -1; for (i = 0; i < dentro[0]; i++) if (distKm(P[i].c, USINA) < 0.35) ultUs = i;
       if (ultUs < 0) throw new Error("O arquivo não tem a passagem pela usina (nem na ida, nem na volta).");
@@ -359,7 +389,8 @@
     var km = 0; for (i = 0; i < linha.length - 1; i++) km += distKm(linha[i], linha[i + 1]);
     var pontos = {}; tr.forEach(function (x) { if (x.p && x.p !== "-") (pontos[x.p] = pontos[x.p] || []).push(x.c); });
     var pos = {};
-    f.rota.forEach(function (c) {
+    // CTT: só as cercas da lista da fazenda. Fertirrigação: qualquer cerca do cadastro que esteja no caminho.
+    (fert ? Object.keys(D.cercas) : f.rota).forEach(function (c) {
       var C = D.cercas[c]; if (C.lim >= 40) return;
       var kc = chave(C.nome), melhor = null;
       Object.keys(pontos).forEach(function (nome) {
@@ -378,7 +409,10 @@
     return fetch(ARQ_EXTRA + "?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (j) {
       EXTRA = j || {};
       return Promise.all(Object.keys(EXTRA).map(function (cod) {
-        return abrir(CHAVE, EXTRA[cod], "trajeto:" + cod).then(function (b) { (D.trajetos = D.trajetos || {})[cod] = JSON.parse(dec.decode(b)); }).catch(function () {});
+        return abrir(CHAVE, EXTRA[cod], "trajeto:" + cod).then(function (b) {
+          var T = JSON.parse(dec.decode(b));
+          if (cod.indexOf("fert:") === 0) (D.trajetosF = D.trajetosF || {})[cod.slice(5)] = T; else (D.trajetos = D.trajetos || {})[cod] = T;
+        }).catch(function () {});
       }));
     });
   }
@@ -395,7 +429,7 @@
           var obj = atual ? JSON.parse(decodeURIComponent(escape(atob(atual.content.replace(/\n/g, ""))))) : {};
           obj[cod] = blob;
           var txt = JSON.stringify(obj);
-          return gh("PUT", ARQ_EXTRA, { message: "Trajeto da fazenda " + cod + " adicionado pelo painel", content: btoa(unescape(encodeURIComponent(txt))), sha: atual ? atual.sha : undefined, branch: "main" });
+          return gh("PUT", ARQ_EXTRA, { message: (cod.indexOf("fert:") === 0 ? "Trajeto de fertirrigação " + cod.slice(5) : "Trajeto da fazenda " + cod) + " adicionado pelo painel", content: btoa(unescape(encodeURIComponent(txt))), sha: atual ? atual.sha : undefined, branch: "main" });
         }).catch(function (e) { if (e.status === 409 && n < 2) return tentar(n + 1); throw e; });
       };
       return tentar(0);
@@ -404,21 +438,33 @@
   var pendente = null;
   function abrirAdicionar() {
     var dlg = $("dlg-add"); pendente = null;
+    var fert = ABA === "fert";
+    $("add-carr-bloco").hidden = !fert; $("add-carr").value = "";
+    $("add-titulo").textContent = fert ? "Adicionar trajeto · Fertirrigação" : "Adicionar trajeto · CTT";
+    $("add-dica").textContent = fert ? "Exporte o histórico a partir do ponto de carregamento até a chegada na fazenda. O arquivo é lido aqui no computador: só o desenho do trajeto é salvo, sem nome de motorista nem CPF."
+      : "Pode ser a volta (fazenda → usina) ou só a ida, terminando no ponto de chegada na fazenda. O arquivo é lido aqui no computador: só o desenho do trajeto é salvo, sem nome de motorista nem CPF.";
     $("add-faz").value = ""; $("add-arq").value = ""; $("add-res").innerHTML = ""; $("add-salvar").disabled = true;
     $("add-sem-token").hidden = !!TOKEN;
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
     $("add-faz").focus();
   }
   function processarAdicionar() {
-    var f = porRotulo($("add-faz").value), arq = $("add-arq").files[0], res = $("add-res");
+    var f = porRotulo($("add-faz").value), arq = $("add-arq").files[0], res = $("add-res"), fert = ABA === "fert", carr = $("add-carr").value;
     pendente = null; $("add-salvar").disabled = true;
-    if (!f || !arq) { res.innerHTML = ""; return; }
-    if (!f.rota.length) { res.innerHTML = '<p class="add-erro">A ' + esc(f.nome) + " não tem cercas no trajeto, então não há o que mostrar no mapa.</p>"; return; }
+    if (!f || !arq || (fert && !carr)) { res.innerHTML = fert && f && arq && !carr ? '<p class="add-aviso">Escolha o ponto de carregamento.</p>' : ""; return; }
+    if (!fert && !f.rota.length) { res.innerHTML = '<p class="add-erro">A ' + esc(f.nome) + " não tem cercas no trajeto, então não há o que mostrar no mapa.</p>"; return; }
     res.innerHTML = "<p>Lendo o arquivo…</p>";
     arq.arrayBuffer().then(function (buf) {
-      var T = montarTrajeto(f, pontosDoCsv(buf)), ach = f.rota.filter(function (c) { return T.cercas[c]; }).length,
-        pontuais = f.rota.filter(function (c) { return D.cercas[c].lim < 40; }).length, ja = D.trajetos && D.trajetos[f.cod];
-      pendente = { cod: f.cod, T: T };
+      var T = montarTrajeto(f, pontosDoCsv(buf), fert), ach = f.rota.filter(function (c) { return T.cercas[c]; }).length,
+        pontuais = f.rota.filter(function (c) { return D.cercas[c].lim < 40; }).length,
+        chaveT = fert ? "fert:" + carr + ":" + f.cod : f.cod, ja = fert ? D.trajetosF && D.trajetosF[carr + ":" + f.cod] : D.trajetos && D.trajetos[f.cod];
+      pendente = { cod: chaveT, T: T };
+      if (fert) {
+        res.innerHTML = '<p class="add-ok"><b>' + esc(f.cod + " · " + f.nome) + "</b>, carregamento " + esc(carr) + ": veículo " + esc(T.fonte.split(" - ")[0]) + " em " + esc(T.fonte.split(", ")[1]) +
+          ", saiu " + T.saida + " e chegou à fazenda " + T.chegada + ", " + String(T.km).replace(".", ",") + " km, " + Object.keys(T.cercas).length + " cercas de velocidade no caminho.</p>" +
+          (ja ? '<p class="add-aviso">Já existe trajeto deste carregamento para esta fazenda; salvar vai substituir o atual.</p>' : "");
+        $("add-salvar").disabled = !TOKEN; return;
+      }
       res.innerHTML = '<p class="add-ok"><b>' + esc(f.cod + " · " + f.nome) + "</b>: veículo " + esc(T.fonte.split(" - ")[0]) + " em " + esc(T.fonte.split(", ")[1]) +
         (T.sentido === "ida" ? ", ida (vazio): saiu da usina " + T.saida + " e chegou à fazenda " + T.chegada : ", volta (carregado): saiu da fazenda " + T.saida + " e chegou à usina " + T.chegada) +
         ", " + String(T.km).replace(".", ",") + " km. " + ach + " de " + pontuais + " cercas localizadas.</p>" +
@@ -426,7 +472,7 @@
       $("add-salvar").disabled = !TOKEN;
     }).catch(function (e) { res.innerHTML = '<p class="add-erro">' + esc(e.message || e) + "</p>"; });
   }
-  document.addEventListener("change", function (e) { if (e.target.id === "add-faz" || e.target.id === "add-arq") processarAdicionar(); });
+  document.addEventListener("change", function (e) { if (e.target.id === "add-faz" || e.target.id === "add-arq" || e.target.id === "add-carr") processarAdicionar(); });
   document.addEventListener("click", function (e) {
     var d = $("dlg-add");
     if (e.target.closest("[data-fechar-add]") || e.target === d) { if (d.close) d.close(); else d.removeAttribute("open"); return; }
@@ -434,7 +480,7 @@
       var b = e.target, res = $("add-res"), p = pendente;
       b.disabled = true; b.textContent = "Salvando…";
       salvarTrajeto(p.cod, p.T).then(function () {
-        (D.trajetos = D.trajetos || {})[p.cod] = p.T;
+        if (p.cod.indexOf("fert:") === 0) (D.trajetosF = D.trajetosF || {})[p.cod.slice(5)] = p.T; else (D.trajetos = D.trajetos || {})[p.cod] = p.T;
         res.insertAdjacentHTML("beforeend", '<p class="add-ok">Trajeto salvo. Já aparece no mapa da fazenda; em outro computador, em 1 ou 2 minutos.</p>');
         b.textContent = "Salvar trajeto"; pendente = null; desenhar();
       }).catch(function (err) {

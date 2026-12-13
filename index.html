@@ -125,6 +125,7 @@ dialog.dlg-add{width:min(96vw,640px)}
 .add-corpo{padding:1rem 1.2rem 1.2rem;display:grid;gap:.45rem}
 .add-corpo label{font-size:.82rem;font-weight:700;color:var(--muted);margin-top:.4rem}
 .add-corpo input{font:inherit;font-size:.95rem;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;padding:.55rem .7rem}
+.add-carr{display:grid;gap:.45rem}.add-carr[hidden]{display:none}.add-corpo select{font:inherit;font-size:.95rem;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;padding:.5rem .6rem}
 .add-dica{margin:.2rem 0 0;font-size:.8rem;color:var(--muted)}
 .add-ok{margin:.3rem 0 0;font-size:.88rem;color:#1F5E3A}
 .add-aviso{margin:.3rem 0 0;font-size:.85rem;color:#8C5A1E}
@@ -154,7 +155,7 @@ dialog.dlg-add{width:min(96vw,640px)}
   </section>
 </main>
 <dialog class="dlg" id="dlg-mapa" aria-labelledby="dlg-titulo">
-  <header><div><h2 id="dlg-titulo"></h2><p>Ponto inicial (usina) e ponto final (fazenda)</p></div><button type="button" data-fechar-mapa>Fechar</button></header>
+  <header><div><h2 id="dlg-titulo"></h2><p id="dlg-sub">Ponto inicial (usina) e ponto final (fazenda)</p></div><button type="button" data-fechar-mapa>Fechar</button></header>
   <div id="mapa"></div>
   <p class="nota" id="dlg-nota" aria-live="polite"></p>
 </dialog>
@@ -163,16 +164,18 @@ dialog.dlg-add{width:min(96vw,640px)}
   <div class="add-corpo">
     <label for="add-faz">1. Fazenda</label>
     <input id="add-faz" list="lista-fazendas" placeholder="Código ou nome da fazenda" autocomplete="off">
+    <div id="add-carr-bloco" class="add-carr" hidden><label for="add-carr">Ponto de carregamento</label>
+      <select id="add-carr"><option value="">Escolha o carregamento</option><option>Saci</option><option>São José</option><option>Pouso Alegre</option></select></div>
     <label for="add-arq">2. Histórico Detalhado (.csv) de um caminhão que foi a essa fazenda</label>
     <input id="add-arq" type="file" accept=".csv,text/csv">
-    <p class="add-dica">Pode ser a volta (fazenda → usina) ou só a ida, terminando no ponto de chegada na fazenda. O arquivo é lido aqui no computador: só o desenho do trajeto é salvo, sem nome de motorista nem CPF.</p>
+    <p class="add-dica" id="add-dica">Pode ser a volta (fazenda → usina) ou só a ida, terminando no ponto de chegada na fazenda. O arquivo é lido aqui no computador: só o desenho do trajeto é salvo, sem nome de motorista nem CPF.</p>
     <p class="add-erro" id="add-sem-token" hidden>Seu usuário ainda não tem permissão para salvar trajetos (falta o token). Dá para conferir o arquivo, mas não salvar.</p>
     <div id="add-res" aria-live="polite"></div>
     <div class="add-botoes"><button type="button" id="add-salvar" disabled>Salvar trajeto</button></div>
   </div>
 </dialog>
 <p class="rodape gut">Desenvolvido por Jefferson Thomaz</p>
-<script src="html-to-image.min.js?v=202612130920"></script>
-<script src="dados.js?v=202612130920"></script>
-<script src="app.js?v=202612130920"></script>
+<script src="html-to-image.min.js?v=202612130935"></script>
+<script src="dados.js?v=202612130935"></script>
+<script src="app.js?v=202612130935"></script>
 </body></html>
