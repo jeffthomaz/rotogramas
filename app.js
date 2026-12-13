@@ -232,15 +232,22 @@
       var cont = L.featureGroup(G.r.map(function (a) { return L.polygon(aneis(a), { color: "#E9A800", weight: 1.5, fillColor: "#E9A800", fillOpacity: .18 }); })).addTo(mapaL);
       // Trajeto real (11/12/2026): linha do Histórico Detalhado do vFleets e as cercas nos pontos de referência de mesmo nome.
       var TJ = D.trajetos && D.trajetos[cod], fimC = TJ ? TJ.linha[0] : G.c, limites = L.featureGroup().addTo(mapaL);
-      if (TJ) {
-        var legenda = linhasCarga(L, TJ, false);
-        f.rota.forEach(function (c, i) {
-          var pt = TJ.cercas[c], C = D.cercas[c];
-          if (!pt) return;
-          L.marker(pt, { icon: L.divIcon({ className: "", html: '<span class="placa-m">' + C.lim + "</span>", iconSize: [30, 30], iconAnchor: [15, 15] }), zIndexOffset: 500 })
-            .addTo(limites).bindTooltip((i + 1) + ". " + C.nome + " · " + C.lim + " km/h (" + C.carga.toLowerCase() + ")", { direction: "top", offset: [0, -14], className: "rot-tip" });
-        });
-      } else {
+      if (TJ) var legenda = linhasCarga(L, TJ, false);
+      // Placas: coordenada oficial da cerca (cercas_coord) ou, sem ela, a posição achada nos alertas do trajeto.
+      // Carregado e vazio no mesmo ponto viram uma placa só (ex.: "10 | 20"), com os dois limites no balão.
+      var grupos = {};
+      f.rota.forEach(function (c, i) {
+        var C = D.cercas[c], pt = C.lim < 40 ? (C.pos || (TJ && TJ.cercas[c])) : null;
+        if (!pt) return;
+        var k = pt[0].toFixed(4) + "," + pt[1].toFixed(4);
+        (grupos[k] = grupos[k] || { pt: pt, itens: [] }).itens.push({ i: i, C: C });
+      });
+      Object.keys(grupos).forEach(function (k) {
+        var g = grupos[k], lims = g.itens.map(function (x) { return x.C.lim; }), dupla = g.itens.length > 1;
+        L.marker(g.pt, { icon: L.divIcon({ className: "", html: '<span class="placa-m' + (dupla ? " dupla" : "") + '">' + lims.join(dupla ? "|" : "") + "</span>", iconSize: dupla ? [44, 30] : [30, 30], iconAnchor: dupla ? [22, 15] : [15, 15] }), zIndexOffset: 500 })
+          .addTo(limites).bindTooltip(g.itens.map(function (x) { return (x.i + 1) + ". " + x.C.nome + " · " + x.C.lim + " km/h (" + x.C.carga.toLowerCase() + ")"; }).join("<br>"), { direction: "top", offset: [0, -14], className: "rot-tip" });
+      });
+      if (!TJ) {
         L.polyline([I.c, G.c], { color: "#fff", weight: 2, dashArray: "6 6", opacity: .9 }).addTo(mapaL);
       }
       var pino = function (cor, txt) { return L.divIcon({ className: "", html: '<span class="pino" style="background:' + cor + '">' + txt + "</span>", iconSize: [34, 34], iconAnchor: [17, 17] }); };
@@ -248,14 +255,15 @@
       L.marker(fimC, { icon: pino("#C8262B", "F"), title: "Ponto final", zIndexOffset: 1000 }).addTo(mapaL).bindTooltip("Fim · " + f.nome, { permanent: true, direction: "right", offset: [14, 0], className: "rot-tip" });
       var caixa = cont.getBounds().extend(I.c);
       if (TJ) [TJ.linha, TJ.carregado, TJ.vazio].forEach(function (l) { if (l) caixa.extend(L.latLngBounds(l)); });
+      if (limites.getLayers().length) caixa.extend(limites.getBounds());
       mapaL.fitBounds(caixa, { padding: [50, 50] });
       setTimeout(function () { if (mapaL) mapaL.invalidateSize(); }, 50);
       if (TJ) {
-        var achadas = f.rota.filter(function (c) { return TJ.cercas[c]; }).length;
+        var achadas = f.rota.filter(function (c) { return D.cercas[c].lim < 40 && (D.cercas[c].pos || TJ.cercas[c]); }).length;
         var ida = TJ.sentido === "ida";
         $("dlg-nota").textContent = "Trajeto real feito pelo veículo " + TJ.fonte.split(" - ")[0] + " em " + TJ.fonte.split(", ")[1] +
           (ida ? " na ida, vazio (saiu da usina " + TJ.saida + ", chegou à fazenda " + TJ.chegada : " na volta, carregado (saiu da fazenda " + TJ.saida + ", chegou à usina " + TJ.chegada) + ", " + String(TJ.km).replace(".", ",") +
-          " km). Linha " + legenda + ". " + achadas + " de " + f.rota.length + " cercas localizadas no mapa; rodovia, estrada de terra e perímetro urbano são trechos e não aparecem como ponto. Passe o mouse nas placas para ver o nome.";
+          " km). Linha " + legenda + ". " + achadas + " de " + f.rota.filter(function (c) { return D.cercas[c].lim < 40; }).length + " cercas localizadas no mapa; rodovia, estrada de terra e perímetro urbano são trechos e não aparecem como ponto. Passe o mouse nas placas para ver o nome.";
       } else {
         var km = mapaL.distance(I.c, G.c) / 1000;
         $("dlg-nota").textContent = "Distância em linha reta: " + km.toFixed(1).replace(".", ",") + " km. A linha tracejada só liga os dois pontos; ainda não temos o trajeto real desta fazenda.";
@@ -283,7 +291,7 @@
       var legenda = linhasCarga(L, TJ, true);
       Object.keys(TJ.cercas).forEach(function (c) {
         var C = D.cercas[c];
-        L.marker(TJ.cercas[c], { icon: L.divIcon({ className: "", html: '<span class="placa-m">' + C.lim + "</span>", iconSize: [30, 30], iconAnchor: [15, 15] }), zIndexOffset: 500 })
+        L.marker(C.pos || TJ.cercas[c], { icon: L.divIcon({ className: "", html: '<span class="placa-m">' + C.lim + "</span>", iconSize: [30, 30], iconAnchor: [15, 15] }), zIndexOffset: 500 })
           .addTo(mapaL).bindTooltip(C.nome + " · " + C.lim + " km/h (" + C.carga.toLowerCase() + ")", { direction: "top", offset: [0, -14], className: "rot-tip" });
       });
       fimC = TJ.linha[TJ.linha.length - 1];

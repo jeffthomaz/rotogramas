@@ -51,6 +51,12 @@ def main(cad, priv, saida):
             nome, carga = limpa_nome(p[1])
             # 11/12/2026: só Vazio ou Carregado; cerca sem "vazio" no nome vale para o caminhão carregado.
             cercas[p[0].strip()] = {"n": int(p[0]), "nome": nome, "orig": " ".join(p[1].split()), "lim": int(p[2]), "carga": "Vazio" if carga == "Vazio" else "Carregado"}
+    # Coordenada oficial de cada cerca (13/12/2026): cercas_coord.json; vale em todos os mapas, antes da posição dos alertas.
+    arq_c = os.path.join(priv, "cercas_coord.json")
+    if os.path.exists(arq_c):
+        for n_, pt in json.load(open(arq_c, encoding="utf-8")).get("cercas", {}).items():
+            if n_ in cercas:
+                cercas[n_]["pos"] = pt
     faz = []
     for l in list(open(os.path.join(priv, "fazendas.tsv"), encoding="utf-8"))[1:]:
         p = l.rstrip("\n").split("\t")
