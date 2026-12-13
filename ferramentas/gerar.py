@@ -66,10 +66,12 @@ def main(cad, priv, saida):
         fora = [x for x in rota if str(x) not in cercas]
         if fora:
             sys.exit("Fazenda %s cita cercas que não existem: %s" % (p[0], fora))
-        # Regra (13/12/2026, Jefferson): entre o Pátio Externo (10) e o Trevo a Usina (8) sempre há a Alameda José Feres (53).
-        if 10 in rota and 8 in rota and rota.index(10) < rota.index(8):
-            rota = [x for x in rota if x != 53]
-            rota.insert(rota.index(8), 53)
+        # Regra (13/12/2026, Jefferson): quem passa pelo Trevo a Usina (8) ou pela Alameda José Feres (53) passa
+        # obrigatoriamente pelos três, na ordem Pátio Externo (10) -> Alameda (53) -> Trevo (8). O Pátio sozinho é válido.
+        if 8 in rota or 53 in rota:
+            pos = min(rota.index(x) for x in (10, 53, 8) if x in rota)
+            rota = [x for x in rota if x not in (10, 53, 8)]
+            rota[pos:pos] = [10, 53, 8]
         faz.append({"cod": p[0].strip(), "nome": " ".join(p[1].split()), "rota": rota})
     # Abas (11/12/2026): CTT (colheita) e Fertirrigação, cada uma com as suas frentes; a lista de fazendas e trajetos é a mesma.
     # Mapa (11/12/2026): início no Pátio Externo da usina (mediana dos alertas "PÁTIO EXTERNO1"); fim no centro da fazenda,
