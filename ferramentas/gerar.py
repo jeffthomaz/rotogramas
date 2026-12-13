@@ -127,6 +127,7 @@ def main(cad, priv, saida):
     CH = json.load(open(arq_ch)) if os.path.exists(arq_ch) else {}
     K = base64.b64decode(CH["k"]) if CH.get("k") else os.urandom(32)
     sais = CH.get("sais", {})
+    toks = CH.get("tok", {})
     ws = openpyxl.load_workbook(cad, data_only=True).worksheets[0]
     linhas = [r for r in ws.iter_rows(values_only=True) if any(c not in (None, "") for c in r)]
     cab = [norm(c).upper() for c in linhas[0]]
@@ -141,13 +142,20 @@ def main(cad, priv, saida):
         sais[i] = b64(sal)
         kek = hashlib.pbkdf2_hmac("sha256", s.encode(), sal, ITER, 32)
         U[i] = {"sal": b64(sal), **cifrar(kek, K, "chave:" + i)}
+        # Token do GitHub para o botão "Adicionar trajeto" (13/12/2026): vem da variável ROTO_TOKEN (nunca gravado em
+        # texto); embrulhado com a senha do usuário e guardado embrulhado em chave.json para as próximas gerações.
+        tok_env = os.environ.get("ROTO_TOKEN", "").strip()
+        if tok_env:
+            toks[i] = cifrar(kek, tok_env.encode(), "token:" + i)
+        if toks.get(i):
+            U[i]["t"] = toks[i]
     faltam = liberados - {norm(r[iu]).lower() for r in linhas[1:]}
     if faltam:
         print("Aviso: usuários liberados que não estão no cadastros.xlsx:", sorted(faltam))
-    json.dump({"k": b64(K), "sais": sais}, open(arq_ch, "w"))
+    json.dump({"k": b64(K), "sais": sais, "tok": {k: v for k, v in toks.items() if k in U}}, open(arq_ch, "w"))
     pacote = {"iter": ITER, "usuarios": U, "dados": cifrar(K, json.dumps(D, ensure_ascii=False, separators=(",", ":")).encode(), "rotogramas")}
     open(saida, "w", encoding="utf-8").write("window.ROTO=" + json.dumps(pacote, separators=(",", ":")) + ";\n")
-    print("%d cercas, %d fazendas (%d com trajeto), %d usuário(s) -> %s" % (len(cercas), len(faz), sum(1 for f in faz if f["rota"]), len(U), saida))
+    print("%d cercas, %d fazendas (%d com trajeto), %d usuário(s), %d com token -> %s" % (len(cercas), len(faz), sum(1 for f in faz if f["rota"]), len(U), sum(1 for u in U.values() if "t" in u), saida))
 
 
 if __name__ == "__main__":

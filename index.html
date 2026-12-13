@@ -120,6 +120,18 @@ dialog.dlg::backdrop{background:rgba(10,42,25,.55)}
 .foto .frentes{align-items:start}
 .faz-foto{font-weight:700;font-size:1rem}
 .foto-leg{padding:0 4px}
+.acoes .b-add{background:var(--maq);color:var(--maq-ink)}
+dialog.dlg-add{width:min(96vw,640px)}
+.add-corpo{padding:1rem 1.2rem 1.2rem;display:grid;gap:.45rem}
+.add-corpo label{font-size:.82rem;font-weight:700;color:var(--muted);margin-top:.4rem}
+.add-corpo input{font:inherit;font-size:.95rem;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;padding:.55rem .7rem}
+.add-dica{margin:.2rem 0 0;font-size:.8rem;color:var(--muted)}
+.add-ok{margin:.3rem 0 0;font-size:.88rem;color:#1F5E3A}
+.add-aviso{margin:.3rem 0 0;font-size:.85rem;color:#8C5A1E}
+.add-erro{margin:.3rem 0 0;font-size:.85rem;color:#B42318}
+.add-botoes{display:flex;justify-content:flex-end;margin-top:.6rem}
+.add-botoes button{font:inherit;font-weight:700;color:var(--maq-ink);background:var(--maq);border:0;border-radius:999px;padding:.6rem 1.3rem;cursor:pointer}
+.add-botoes button:disabled{opacity:.5;cursor:not-allowed}
 .rodape{margin-top:2rem;font-size:.8rem;color:var(--muted);text-align:center}
 @media (prefers-reduced-motion:no-preference){.frente{transition:box-shadow .15s}.frente:hover{box-shadow:0 3px 10px rgba(10,42,25,.12)}}
 </style>
@@ -146,8 +158,21 @@ dialog.dlg::backdrop{background:rgba(10,42,25,.55)}
   <div id="mapa"></div>
   <p class="nota" id="dlg-nota" aria-live="polite"></p>
 </dialog>
+<dialog class="dlg dlg-add" id="dlg-add" aria-labelledby="add-titulo">
+  <header><div><h2 id="add-titulo">Adicionar trajeto</h2><p>Trajeto real de uma fazenda, a partir do Histórico Detalhado do vFleets</p></div><button type="button" data-fechar-add>Fechar</button></header>
+  <div class="add-corpo">
+    <label for="add-faz">1. Fazenda</label>
+    <input id="add-faz" list="lista-fazendas" placeholder="Código ou nome da fazenda" autocomplete="off">
+    <label for="add-arq">2. Histórico Detalhado (.csv) de um caminhão que foi a essa fazenda</label>
+    <input id="add-arq" type="file" accept=".csv,text/csv">
+    <p class="add-dica">Pode ser a volta (fazenda → usina) ou só a ida, terminando no ponto de chegada na fazenda. O arquivo é lido aqui no computador: só o desenho do trajeto é salvo, sem nome de motorista nem CPF.</p>
+    <p class="add-erro" id="add-sem-token" hidden>Seu usuário ainda não tem permissão para salvar trajetos (falta o token). Dá para conferir o arquivo, mas não salvar.</p>
+    <div id="add-res" aria-live="polite"></div>
+    <div class="add-botoes"><button type="button" id="add-salvar" disabled>Salvar trajeto</button></div>
+  </div>
+</dialog>
 <p class="rodape gut">Desenvolvido por Jefferson Thomaz</p>
-<script src="html-to-image.min.js?v=202612111440"></script>
-<script src="dados.js?v=202612111440"></script>
-<script src="app.js?v=202612111440"></script>
+<script src="html-to-image.min.js?v=202612130910"></script>
+<script src="dados.js?v=202612130910"></script>
+<script src="app.js?v=202612130910"></script>
 </body></html>

@@ -5,14 +5,14 @@
   var R = window.ROTO, enc = new TextEncoder(), dec = new TextDecoder();
   var SESSAO = "rotogramas-sessao", ESCOLHAS = "rotogramas-frentes";
   var $ = function (id) { return document.getElementById(id); };
-  var conteudo = $("conteudo"), D = null;
+  var conteudo = $("conteudo"), D = null, CHAVE = null, TOKEN = "";
 
   function bin(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
   function b64(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))); }
   function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return (b < 16 ? "0" : "") + b.toString(16); }).join(""); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function abrir(k, blob, aad) { return crypto.subtle.decrypt({ name: "AES-GCM", iv: bin(blob.iv), additionalData: enc.encode(aad) }, k, bin(blob.ct)); }
-  function aes(raw) { return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]); }
+  function aes(raw) { return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt", "encrypt"]); }
   function guardar(chave, v) { try { if (v == null) sessionStorage.removeItem(chave); else sessionStorage.setItem(chave, JSON.stringify(v)); } catch (e) {} }
   function ler(chave) { try { return JSON.parse(sessionStorage.getItem(chave) || "null"); } catch (e) { return null; } }
   // As fazendas escolhidas ficam neste navegador (localStorage), para valerem de um dia para o outro.
@@ -49,16 +49,18 @@
   }
   function abaAtual() { return D.abas.filter(function (a) { return a.id === ABA; })[0] || D.abas[0]; }
 
-  function entrar(raw, nome) {
-    return aes(raw).then(function (k) { return abrir(k, R.dados, "rotogramas"); }).then(function (b) {
+  function entrar(raw, nome, token) {
+    return aes(raw).then(function (k) { CHAVE = k; return abrir(k, R.dados, "rotogramas"); }).then(function (b) {
       D = JSON.parse(dec.decode(b));
       LINHAS = Math.max.apply(null, D.fazendas.map(function (f) { return f.rota.length; }).concat([1]));
       document.documentElement.style.setProperty("--linhas", LINHAS);
       if (!D.abas) D.abas = [{ id: "ctt", nome: "CTT", titulo: "frentes de colheita", frentes: D.frentes }];
       try { var a0 = localStorage.getItem("rotogramas-aba"); if (D.abas.some(function (a) { return a.id === a0; })) ABA = a0; } catch (e) {}
-      guardar(SESSAO, { k: b64(raw), n: nome });
+      TOKEN = token || "";
+      guardar(SESSAO, { k: b64(raw), n: nome, t: TOKEN });
       $("quem-nome").textContent = nome; $("quem").hidden = false;
       desenhar();
+      return carregarExtras().then(desenhar);
     });
   }
 
@@ -120,7 +122,7 @@
         return '<button type="button" role="tab" data-aba="' + a.id + '" aria-selected="' + (a.id === A.id) + '"><span class="aba-ic" aria-hidden="true">' + (a.id === "fert" ? "💧" : "🌾") + "</span>" + esc(a.nome) + "</button>";
       }).join("") + "</div>" +
       '<div class="acoes">' + (podeCopiar ? '<button type="button" data-foto="copiar">📋 Copiar imagem</button>' : "") +
-      '<button type="button" data-foto="baixar">⬇ Baixar imagem</button><span class="acoes-nota" id="foto-nota" aria-live="polite">A imagem leva só as frentes com cercas no trajeto.</span></div>' +
+      '<button type="button" data-foto="baixar">⬇ Baixar imagem</button>' + (A.id === "ctt" ? '<button type="button" class="b-add" data-adicionar>➕ Adicionar trajeto</button>' : "") + '<span class="acoes-nota" id="foto-nota" aria-live="polite">A imagem leva só as frentes com cercas no trajeto.</span></div>' +
       '<div class="intro"><p>Escolha a fazenda de cada frente. A lista mostra as cercas na ordem do trajeto, saindo da usina, com o limite de velocidade de cada uma. O menor limite do trajeto fica destacado.</p>' +
       '<div class="legenda"><span><span class="tag Carregado">Carregado</span> limite para o caminhão carregado (vale para toda cerca sem limite de vazio)</span><span><span class="tag Vazio">Vazio</span> limite para o caminhão vazio</span></div></div>' +
       '<datalist id="lista-fazendas">' + D.fazendas.map(function (f) { return '<option value="' + esc(rotulo(f)) + '">' + (f.rota.length ? f.rota.length + " cercas" : "sem cercas") + "</option>"; }).join("") + "</datalist>" +
@@ -263,6 +265,7 @@
     if (e.target.closest("[data-fechar-mapa]") || e.target === d) { if (d.close) d.close(); else d.removeAttribute("open"); }
   });
   conteudo.addEventListener("click", function (e) {
+    if (e.target.closest("button[data-adicionar]")) { abrirAdicionar(); return; }
     var bmv = e.target.closest("button[data-mover]");
     if (bmv) {
       var nn = +bmv.getAttribute("data-n"), o = ordem(abaAtual()), i = o.indexOf(nn), dir = +bmv.getAttribute("data-mover");
@@ -279,6 +282,166 @@
     if (bf) { foto(bf.getAttribute("data-foto"), bf); return; }
     var b = e.target.closest("button[data-limpar]");
     if (b) { var n = b.getAttribute("data-limpar"); trocar(n, null); var i = $("faz-" + n); if (i) i.focus(); }
+  });
+
+  // ---------- adicionar trajeto (13/12/2026) ----------
+  // O Histórico Detalhado do vFleets é lido aqui no navegador; só sai daqui o trajeto (coordenadas, horários e a posição
+  // das cercas), criptografado com a chave do painel e gravado em trajetos.json no repositório pelo token do usuário.
+  // Nome de motorista e CPF do arquivo nunca saem do computador.
+  var USINA = [-18.7507, -48.61409], REPO = "jeffthomaz/rotogramas", ARQ_EXTRA = "trajetos.json";
+  function distKm(a, b) { return Math.hypot((a[0] - b[0]) * 111.2, (a[1] - b[1]) * 105.4); }
+  function lerCsv(txt) {
+    var linhas = [], campo = "", linha = [], aspas = false;
+    for (var i = 0; i < txt.length; i++) {
+      var c = txt[i];
+      if (aspas) { if (c === '"') { if (txt[i + 1] === '"') { campo += '"'; i++; } else aspas = false; } else campo += c; }
+      else if (c === '"') aspas = true;
+      else if (c === ";") { linha.push(campo); campo = ""; }
+      else if (c === "\n" || c === "\r") { if (c === "\r" && txt[i + 1] === "\n") i++; linha.push(campo); linhas.push(linha); linha = []; campo = ""; }
+      else campo += c;
+    }
+    if (campo || linha.length) { linha.push(campo); linhas.push(linha); }
+    return linhas.filter(function (l) { return l.length > 1; });
+  }
+  function pontosDoCsv(buf) {
+    var txt; try { txt = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch (e) { txt = new TextDecoder("windows-1252").decode(buf); }
+    var L = lerCsv(txt.replace(/^﻿/, "")), cab = L[0].map(function (c) { return c.trim().toUpperCase(); });
+    var ix = function (f) { for (var i = 0; i < cab.length; i++) if (f(cab[i])) return i; return -1; };
+    var iH = ix(function (c) { return c === "DATA HORA"; }), iLa = ix(function (c) { return c === "LATITUDE"; }), iLo = ix(function (c) { return c === "LONGITUDE"; }),
+      iV = ix(function (c) { return c.indexOf("VELOCIDADE") === 0; }), iP = ix(function (c) { return c.indexOf("PONTO") >= 0; }), iPl = ix(function (c) { return c === "PLACA"; });
+    if (iH < 0 || iLa < 0 || iLo < 0) throw new Error("O arquivo não parece um Histórico Detalhado do vFleets (faltam as colunas DATA HORA, LATITUDE e LONGITUDE).");
+    return L.slice(1).map(function (r) {
+      var la = parseFloat(String(r[iLa]).replace(",", ".")), lo = parseFloat(String(r[iLo]).replace(",", "."));
+      return isFinite(la) && isFinite(lo) && la !== 0 && lo !== 0 ? { h: r[iH], c: [la, lo], v: parseFloat(r[iV]) || 0, p: iP >= 0 ? (r[iP] || "").trim() : "", veic: iPl >= 0 ? r[iPl] : "" } : null;
+    }).filter(Boolean);
+  }
+  function dentroDe(pt, polys) {
+    for (var k = 0; k < polys.length; k++) {
+      var poly = polys[k], c = false;
+      for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        var yi = poly[i][0], xi = poly[i][1], yj = poly[j][0], xj = poly[j][1];
+        if ((yi > pt[0]) !== (yj > pt[0]) && pt[1] < (xj - xi) * (pt[0] - yi) / (yj - yi) + xi) c = !c;
+      }
+      if (c) return true;
+    }
+    return false;
+  }
+  function simplificar(p, tol) {
+    if (p.length < 3) return p;
+    var a = p[0], b = p[p.length - 1], mx = -1, im = 0, ax = a[1] * 105.4, ay = a[0] * 111.2, dx = b[1] * 105.4 - ax, dy = b[0] * 111.2 - ay, dd = dx * dx + dy * dy || 1;
+    for (var i = 1; i < p.length - 1; i++) {
+      var px = p[i][1] * 105.4, py = p[i][0] * 111.2, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / dd)), d = Math.hypot(px - ax - t * dx, py - ay - t * dy);
+      if (d > mx) { mx = d; im = i; }
+    }
+    if (mx <= tol) return [a, b];
+    return simplificar(p.slice(0, im + 1), tol).slice(0, -1).concat(simplificar(p.slice(im), tol));
+  }
+  var PARAR = ["ALERTA", "ALETA", "VELOCIDADE", "MAXIMA", "DO", "DA", "DE", "A", "O", "E", "NO", "NA", "KM", "H", "TRAJETO", "CARREGADO", "VAZIO", "F"];
+  function chave(s) {
+    var t = document.createElement("textarea"); t.innerHTML = s; s = t.value;
+    s = s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\(.*?\)/g, " ").replace(/[^A-Z ]/g, " ");
+    return s.split(/\s+/).filter(function (w) { return w && PARAR.indexOf(w) < 0; });
+  }
+  function montarTrajeto(f, P) {
+    var polys = (D.geo[f.cod] ? D.geo[f.cod].r : []).map(aneis);
+    if (!polys.length) throw new Error("Não tenho o contorno da " + f.nome + " no shape da Solinftec.");
+    var dentro = []; P.forEach(function (x, i) { if (dentroDe(x.c, polys)) dentro.push(i); });
+    if (!dentro.length) throw new Error("O veículo deste arquivo não entrou nos talhões da " + f.cod + " · " + f.nome + ". Confira se é o arquivo certo.");
+    var ini = dentro[dentro.length - 1], fim = -1, sentido = "volta", i;
+    for (i = ini; i < P.length; i++) if (distKm(P[i].c, USINA) < 0.35) { fim = i; break; }
+    if (fim < 0) {
+      var ultUs = -1; for (i = 0; i < dentro[0]; i++) if (distKm(P[i].c, USINA) < 0.35) ultUs = i;
+      if (ultUs < 0) throw new Error("O arquivo não tem a passagem pela usina (nem na ida, nem na volta).");
+      ini = ultUs; fim = P.length - 1; sentido = "ida";
+    }
+    var tr = P.slice(ini, fim + 1), linha = simplificar(tr.map(function (x) { return [+x.c[0].toFixed(6), +x.c[1].toFixed(6)]; }), 0.012);
+    if (sentido === "ida") linha = linha.slice().reverse();
+    var km = 0; for (i = 0; i < linha.length - 1; i++) km += distKm(linha[i], linha[i + 1]);
+    var pontos = {}; tr.forEach(function (x) { if (x.p && x.p !== "-") (pontos[x.p] = pontos[x.p] || []).push(x.c); });
+    var pos = {};
+    f.rota.forEach(function (c) {
+      var C = D.cercas[c]; if (C.lim >= 40) return;
+      var kc = chave(C.nome), melhor = null;
+      Object.keys(pontos).forEach(function (nome) {
+        var kp = chave(nome), sub = kp.length >= 2 && kp.every(function (w) { return kc.indexOf(w) >= 0; });
+        if (kp.length && (kp.join(" ") === kc.join(" ") || sub)) {
+          var al = /ALERTA/i.test(nome); if (!melhor || (melhor.al && !al)) melhor = { al: al, pt: pontos[nome][Math.floor(pontos[nome].length / 2)] };
+        }
+      });
+      if (melhor) pos[c] = melhor.pt;
+    });
+    return { linha: linha, fonte: tr[0].veic + ", " + tr[0].h.slice(0, 10), saida: tr[0].h.slice(11, 16), chegada: tr[tr.length - 1].h.slice(11, 16), km: Math.round(km * 10) / 10, sentido: sentido, cercas: pos };
+  }
+  // trajetos.json: { "COD": {iv, ct} } (AES-GCM com a chave do painel, AAD "trajeto:COD")
+  var EXTRA = {};
+  function carregarExtras() {
+    return fetch(ARQ_EXTRA + "?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (j) {
+      EXTRA = j || {};
+      return Promise.all(Object.keys(EXTRA).map(function (cod) {
+        return abrir(CHAVE, EXTRA[cod], "trajeto:" + cod).then(function (b) { (D.trajetos = D.trajetos || {})[cod] = JSON.parse(dec.decode(b)); }).catch(function () {});
+      }));
+    });
+  }
+  function gh(metodo, caminho, corpo) {
+    return fetch("https://api.github.com/repos/" + REPO + "/contents/" + caminho, { method: metodo, headers: { Authorization: "Bearer " + TOKEN, Accept: "application/vnd.github+json" }, body: corpo ? JSON.stringify(corpo) : undefined })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.message || ("HTTP " + r.status)); e.status = r.status; throw e; } return j; }); });
+  }
+  function salvarTrajeto(cod, T) {
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv, additionalData: enc.encode("trajeto:" + cod) }, CHAVE, enc.encode(JSON.stringify(T))).then(function (ct) {
+      var blob = { iv: b64(iv), ct: b64(ct) };
+      var tentar = function (n) {
+        return gh("GET", ARQ_EXTRA + "?ref=main").catch(function (e) { if (e.status === 404) return null; throw e; }).then(function (atual) {
+          var obj = atual ? JSON.parse(decodeURIComponent(escape(atob(atual.content.replace(/\n/g, ""))))) : {};
+          obj[cod] = blob;
+          var txt = JSON.stringify(obj);
+          return gh("PUT", ARQ_EXTRA, { message: "Trajeto da fazenda " + cod + " adicionado pelo painel", content: btoa(unescape(encodeURIComponent(txt))), sha: atual ? atual.sha : undefined, branch: "main" });
+        }).catch(function (e) { if (e.status === 409 && n < 2) return tentar(n + 1); throw e; });
+      };
+      return tentar(0);
+    });
+  }
+  var pendente = null;
+  function abrirAdicionar() {
+    var dlg = $("dlg-add"); pendente = null;
+    $("add-faz").value = ""; $("add-arq").value = ""; $("add-res").innerHTML = ""; $("add-salvar").disabled = true;
+    $("add-sem-token").hidden = !!TOKEN;
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+    $("add-faz").focus();
+  }
+  function processarAdicionar() {
+    var f = porRotulo($("add-faz").value), arq = $("add-arq").files[0], res = $("add-res");
+    pendente = null; $("add-salvar").disabled = true;
+    if (!f || !arq) { res.innerHTML = ""; return; }
+    if (!f.rota.length) { res.innerHTML = '<p class="add-erro">A ' + esc(f.nome) + " não tem cercas no trajeto, então não há o que mostrar no mapa.</p>"; return; }
+    res.innerHTML = "<p>Lendo o arquivo…</p>";
+    arq.arrayBuffer().then(function (buf) {
+      var T = montarTrajeto(f, pontosDoCsv(buf)), ach = f.rota.filter(function (c) { return T.cercas[c]; }).length,
+        pontuais = f.rota.filter(function (c) { return D.cercas[c].lim < 40; }).length, ja = D.trajetos && D.trajetos[f.cod];
+      pendente = { cod: f.cod, T: T };
+      res.innerHTML = '<p class="add-ok"><b>' + esc(f.cod + " · " + f.nome) + "</b>: veículo " + esc(T.fonte.split(" - ")[0]) + " em " + esc(T.fonte.split(", ")[1]) +
+        (T.sentido === "ida" ? ", ida (vazio): saiu da usina " + T.saida + " e chegou à fazenda " + T.chegada : ", volta (carregado): saiu da fazenda " + T.saida + " e chegou à usina " + T.chegada) +
+        ", " + String(T.km).replace(".", ",") + " km. " + ach + " de " + pontuais + " cercas localizadas.</p>" +
+        (ja ? '<p class="add-aviso">Esta fazenda já tem trajeto; salvar vai substituir o atual.</p>' : "");
+      $("add-salvar").disabled = !TOKEN;
+    }).catch(function (e) { res.innerHTML = '<p class="add-erro">' + esc(e.message || e) + "</p>"; });
+  }
+  document.addEventListener("change", function (e) { if (e.target.id === "add-faz" || e.target.id === "add-arq") processarAdicionar(); });
+  document.addEventListener("click", function (e) {
+    var d = $("dlg-add");
+    if (e.target.closest("[data-fechar-add]") || e.target === d) { if (d.close) d.close(); else d.removeAttribute("open"); return; }
+    if (e.target.id === "add-salvar" && pendente) {
+      var b = e.target, res = $("add-res"), p = pendente;
+      b.disabled = true; b.textContent = "Salvando…";
+      salvarTrajeto(p.cod, p.T).then(function () {
+        (D.trajetos = D.trajetos || {})[p.cod] = p.T;
+        res.insertAdjacentHTML("beforeend", '<p class="add-ok">Trajeto salvo. Já aparece no mapa da fazenda; em outro computador, em 1 ou 2 minutos.</p>');
+        b.textContent = "Salvar trajeto"; pendente = null; desenhar();
+      }).catch(function (err) {
+        res.insertAdjacentHTML("beforeend", '<p class="add-erro">Não foi possível salvar: ' + esc(err.status === 401 ? "o token venceu ou foi apagado (401). Avise o responsável pelo painel." : err.status === 403 || err.status === 404 ? "o token não tem permissão de escrita no repositório rotogramas." : (err.message || err)) + "</p>");
+        b.disabled = false; b.textContent = "Salvar trajeto";
+      });
+    }
   });
 
   // ---------- arrastar e soltar os quadros ----------
@@ -320,7 +483,7 @@
   // ---------- login ----------
   $("sair").addEventListener("click", function () { guardar(SESSAO, null); location.reload(); });
   var s = ler(SESSAO);
-  if (s && s.k) entrar(bin(s.k), s.n).catch(function () { guardar(SESSAO, null); });
+  if (s && s.k) entrar(bin(s.k), s.n, s.t).catch(function () { guardar(SESSAO, null); });
   var form = $("login");
   form.addEventListener("submit", function (e) {
     e.preventDefault();
@@ -333,8 +496,13 @@
       return crypto.subtle.importKey("raw", enc.encode(senha.normalize("NFC").trim()), "PBKDF2", false, ["deriveKey"]);
     }).then(function (base) {
       return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: bin(u.sal), iterations: R.iter }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
-    }).then(function (kek) { return abrir(kek, u, "chave:" + uid); }).then(function (raw) {
-      return entrar(new Uint8Array(raw), usuario.trim());
+    }).then(function (kek) {
+      return abrir(kek, u, "chave:" + uid).then(function (raw) {
+        // Token do GitHub para gravar trajetos (só para quem tem; embrulhado com a mesma senha).
+        return (u.t ? abrir(kek, u.t, "token:" + uid).then(function (t) { return dec.decode(t); }, function () { return ""; }) : Promise.resolve("")).then(function (tok) { return [raw, tok]; });
+      });
+    }).then(function (par) {
+      return entrar(new Uint8Array(par[0]), usuario.trim(), par[1]);
     }).catch(function () {
       erro.textContent = "Usuário ou senha incorretos, ou usuário sem acesso a este painel.";
       form.senha.value = ""; form.senha.focus();
